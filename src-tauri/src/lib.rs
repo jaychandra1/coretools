@@ -13,8 +13,12 @@
 //! opt-in cloud backup (`cloud.rs`) talks exclusively to Google's
 //! OAuth/Drive endpoints, keeps its credential in the OS keychain, and only
 //! ever uploads content the frontend has already encrypted end-to-end; the
-//! opt-in update check (`updates.rs`) reads one fixed public URL.
+//! opt-in update check (`updates.rs`) reads one fixed public URL; Premium
+//! sign-in (`account.rs`) talks only to fixed paths on the one account
+//! server compiled into the build, keeps its session in the OS keychain, and
+//! accepts offline Premium only on a pass that server signed.
 
+mod account;
 mod cloud;
 mod diagnostics;
 mod files;
@@ -123,6 +127,16 @@ pub fn run() {
             cloud::cloud_upload,
             cloud::cloud_download,
             cloud::cloud_delete,
+            account::account_available,
+            account::account_status,
+            account::account_request_code,
+            account::account_verify_code,
+            account::account_check,
+            account::account_sign_out,
+            account::account_plans,
+            account::account_request_payment,
+            account::account_payments,
+            account::account_open_portal,
             secure_clipboard::clipboard_copy_secret,
             secure_clipboard::clipboard_clear_if,
             secure_clipboard::clipboard_read_text,

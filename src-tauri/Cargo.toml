@@ -47,6 +47,11 @@ sha2 = "0.10"
 base64 = "0.22"
 getrandom = "0.2"
 
+# Premium sign-in (src/account.rs): verifies the account server's Ed25519
+# Premium pass offline. Already built for rustls (reqwest's TLS) — MUST stay
+# on the version rustls uses (0.17), so only one copy builds.
+ring = "0.17"
+
 # Copying passwords and 2FA codes without them landing in clipboard history
 # or the Windows cloud clipboard (src/secure_clipboard.rs, audit F-07).
 # Text only: no image support compiled in.

@@ -1,4 +1,5 @@
 import type { Platform, LoadedFile } from "./types";
+import { createBrowserAccount } from "../premium/browser-account";
 
 /**
  * Browser implementation used by the Vite dev preview and any non-Tauri host.
@@ -12,6 +13,14 @@ const MAX_READ_BYTES = 50 * 1024 * 1024;
 
 export const browserPlatform: Platform = {
   kind: "browser",
+
+  // Premium accounts: the account server set at build time (Vercel env
+  // VITE_ACCOUNT_API). Without one, available() is false and Premium tools
+  // stay locked.
+  account: createBrowserAccount({
+    apiBase: import.meta.env.VITE_ACCOUNT_API ?? "",
+    passKey: import.meta.env.VITE_PREMIUM_PUBKEY ?? "",
+  }),
 
   async openExternal(url: string): Promise<void> {
     if (!/^https?:\/\//i.test(url)) throw new Error("Only http(s) links can be opened");

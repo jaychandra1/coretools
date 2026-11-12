@@ -18,6 +18,17 @@ changing anything when `## [Unreleased]` is empty.
 
 ### Added
 
+- **Premium, with no license keys.** Authenticator, Credential-Manager and
+  Codec are now Premium; every other tool stays free. Sign in with your
+  email — CoreTools emails a one-time code, no password — and Premium
+  unlocks wherever you sign in with that email, desktop or web. A locked
+  tool shows what it does and the prices, and lets you pick a plan: you get
+  a payment reference and the payment details, and once the payment is
+  confirmed Premium turns on by itself. Premium keeps working offline for up
+  to 30 days. If Premium ends, the Authenticator and Credential-Manager
+  still let you unlock and export your data. The account server and its
+  admin portal are new in `server/`.
+
 - **Codec, a new tool for encoding, decoding, hashing, encryption and
   inspection.** Base64, URL, hex and Unicode encoders and decoders; JSON
   minify and format that keep every digit of big numbers; SHA-256, SHA-512,

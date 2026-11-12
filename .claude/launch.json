@@ -4,20 +4,53 @@
     {
       "name": "dev",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 1420
     },
     {
       "name": "site",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["vite", "preview", "--outDir", "dist", "--port", "4173", "--strictPort"],
+      "runtimeArgs": [
+        "vite",
+        "preview",
+        "--outDir",
+        "dist",
+        "--port",
+        "4173",
+        "--strictPort"
+      ],
       "port": 4173
     },
     {
       "name": "csp",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["scripts/csp-preview.mjs"],
+      "runtimeArgs": [
+        "scripts/csp-preview.mjs"
+      ],
       "port": 4174
+    },
+    {
+      "name": "account-server",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "server",
+        "run",
+        "dev:local"
+      ],
+      "port": 8787
+    },
+    {
+      "name": "dev-premium",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "-e",
+        "process.env.VITE_ACCOUNT_API='http://localhost:8787';require('child_process').spawn('npx vite --port 1421 --strictPort',{stdio:'inherit',shell:true,env:process.env}).on('exit',c=>process.exit(c??0))"
+      ],
+      "port": 1421
     }
   ]
 }

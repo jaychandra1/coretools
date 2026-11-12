@@ -647,7 +647,12 @@ jobs:
       # The Google OAuth "Desktop app" client for Authenticator cloud backup
       # is compiled in (see DEPLOYMENT.md §Cloud backup). When these secrets
       # are absent the build still succeeds and the feature reports itself
-      # as not configured. On a code-signed platform this step only compiles
+      # as not configured. So are the Premium account server's origin and
+      # the public key its offline passes are checked with (src/account.rs);
+      # both are public, so they are repository variables, not secrets.
+      # Without CORETOOLS_ACCOUNT_API the build has no sign-in (Premium tools
+      # stay locked); without CORETOOLS_PREMIUM_PUBKEY Premium works online
+      # only. On a code-signed platform this step only compiles
       # (--no-bundle); bundling + signing follow in their own step, the only
       # one that holds signing credentials. Everything after `--` goes to
       # `cargo build`: --locked builds exactly the committed Cargo.lock (the
@@ -658,6 +663,8 @@ jobs:
         env:
           CORETOOLS_GOOGLE_CLIENT_ID: ${{ secrets.CORETOOLS_GOOGLE_CLIENT_ID }}
           CORETOOLS_GOOGLE_CLIENT_SECRET: ${{ secrets.CORETOOLS_GOOGLE_CLIENT_SECRET }}
+          CORETOOLS_ACCOUNT_API: ${{ vars.CORETOOLS_ACCOUNT_API }}
+          CORETOOLS_PREMIUM_PUBKEY: ${{ vars.CORETOOLS_PREMIUM_PUBKEY }}
           # AppImage bundling (Linux only; ignored elsewhere): linuxdeploy and
           # its plugins are themselves AppImages — extract and run them rather
           # than mounting through FUSE, so a runner-image change can't break it.

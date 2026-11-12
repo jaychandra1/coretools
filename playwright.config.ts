@@ -22,5 +22,8 @@ export default defineConfig({
     url: "http://localhost:4180/app/",
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
+    // The account server is mocked (e2e/account-mock.ts); this only points
+    // the build at it. No signing key: the mock's answers are what count.
+    env: { VITE_ACCOUNT_API: "https://api.coretools.test", VITE_PREMIUM_PUBKEY: "" },
   },
 });

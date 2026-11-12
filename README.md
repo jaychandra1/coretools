@@ -49,17 +49,32 @@ It bundles seven focused utilities:
    Live output, Swap between encode and decode, files by drop or picker,
    tool search, pins and keyboard shortcuts. Everything runs on the device.
 
+### Premium
+
+Authenticator, Credential-Manager and Codec are **Premium**; the other tools
+stay free. There are no license keys and nothing to activate: sign in with
+your email (we email a one-time code) and Premium unlocks wherever you sign
+in with that email — desktop or web. Locked vault tools still let you
+unlock and export your data, so nobody is locked out of their own 2FA codes
+or logins. Premium is checked with the CoreTools account server
+([server/](./server/README.md)); a pass it signs keeps Premium working
+offline for up to 30 days. Payments go directly to the developer, who
+confirms them; Premium then turns on by itself.
+
 The app ships with a premium dark/light theme (toggle in the header; the
 choice is kept in memory only — never persisted) and self-hosted Inter
 typography, so it makes zero network requests even for fonts.
 
-Everything runs locally, and there is **no telemetry.** Two network features
+Everything runs locally, and there is **no telemetry.** Signing in for
+Premium (above) talks to the CoreTools account server — your email and
+session only, never anything from the tools. Two more network features
 exist, both opt-in and desktop only: the **Google Drive backup** for the
 Authenticator and Credential Manager, which does nothing until you connect an
 account and only ever uploads data encrypted on your device first; and
 **update notifications**, which read one public release file about once an hour
 if you allow it. The header badge reads **Offline**
-in every tool, and **Online** only while that backup is connected or running.
+in every tool, and **Online** only while that backup is connected or running,
+or while the account server is being asked about Premium.
 The three text tools keep everything in memory and write nothing to disk unless
 you explicitly save it. Two tools are deliberate exceptions with their own
 local IndexedDB databases: the **Authenticator** (its purpose is to keep your

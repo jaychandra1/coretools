@@ -5,13 +5,14 @@ downloadable installers ("setup files") for CoreTools.
 
 ## What lives where
 
-CoreTools is one repo with two deliverables:
+CoreTools is one repo with three deliverables:
 
 | Path in repo | What it is | Where it ends up |
 | --- | --- | --- |
 | `/` (`src`, `index.html`, `vite.config.ts`) | The **tool app** (Svelte) | Web deploy at **`/app`**, and the Tauri desktop bundle |
 | `website/` | The **marketing / product page** (static HTML) | Web deploy at **`/`** |
 | `src-tauri/` | The native desktop shell (Rust) | The installers you download & run |
+| `server/` | The **account server**: email sign-in, Premium, payments, admin portal | A Cloudflare Worker (`wrangler deploy`), with Neon Postgres |
 
 ## 1. The website (Vercel) — landing page + in-browser app
 
@@ -849,6 +850,39 @@ npm run tauri build
 triggers a rebuild. The browser build (`/app` on Vercel) never includes cloud
 backup.
 
+## 5. Premium accounts (the account server)
+
+Authenticator, Credential-Manager and Codec are Premium. People sign in with
+their email (a one-time code, no password, no license key) and the account
+server says whether that email has Premium. Payments go straight to you —
+no payment provider, no fees — and you confirm each one in the admin portal,
+which unlocks Premium in the app by itself. Full setup and day-to-day use:
+**[server/README.md](./server/README.md)**; the API contract:
+[server/API.md](./server/API.md); the security model: SECURITY.md §9.
+
+What the rest of the project needs from it, once the Worker is deployed:
+
+| Where | Name | Value |
+| --- | --- | --- |
+| GitHub → Actions **variables** | `CORETOOLS_ACCOUNT_API` | The Worker's address, e.g. `https://coretools-api.<you>.workers.dev` |
+| GitHub → Actions **variables** | `CORETOOLS_PREMIUM_PUBKEY` | The public key `npm run keys` printed |
+| Vercel → Environment Variables (Production) | `VITE_ACCOUNT_API`, `VITE_PREMIUM_PUBKEY` | The same two values |
+| `vercel.json` | `connect-src` of the `/app/:path*` CSP | Add the Worker's address |
+
+Both are public values (an address and a public key), so they're variables,
+not secrets. A build without them has no sign-in and keeps the Premium tools
+locked; `scripts/build-web.mjs` refuses a web build whose server the CSP
+doesn't allow. CI's **Account server** job runs the server's type-check,
+tests and production audit on every push.
+
+The Worker deploys on its own (`cd server && npm run deploy`), not with the
+website or a release. Deploy server changes before releasing an app that
+needs them; the API only ever adds fields, so older apps keep working.
+
+**Free-tier note.** Cloudflare Workers' free plan allows commercial use;
+Vercel's Hobby plan does not, so the account and payment pages live on the
+Worker, and the Vercel site only links to them.
+
 ## Updates for installed copies
 
 Installed copies learn about new releases through **opt-in update
@@ -1017,6 +1051,11 @@ The workflows can't do these: they are account or repository settings, or
 they involve secrets that must never pass through CI. All are free. In
 order of value:
 
+- [ ] **Set up the account server for Premium** — [server/README.md](./server/README.md),
+      "One-time setup": Neon database, Brevo (or Resend) sender, the
+      pass-signing key, Worker secrets and deploy; then the two GitHub
+      variables, the two Vercel variables and the `vercel.json` CSP
+      (§5). Until then the Premium tools stay locked in every build.
 - [ ] **Generate `Cargo.lock`** — Actions → *Generate Cargo.lock* → Run
       workflow → open the linked pull request → merge. **Releases are
       refused until this is done** (audit S-3).

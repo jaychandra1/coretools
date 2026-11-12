@@ -1,0 +1,5 @@
+node_modules/
+.wrangler/
+.dev.vars
+pass-signing-key.secret.txt
+.local-db/

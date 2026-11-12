@@ -3,6 +3,9 @@
   import Authenticator from "./lib/components/authenticator/Authenticator.svelte";
   import CredentialManager from "./lib/components/credentials/CredentialManager.svelte";
   import AboutDialog from "./lib/components/AboutDialog.svelte";
+  import PremiumGate from "./lib/components/premium/PremiumGate.svelte";
+  import AccountMenu from "./lib/components/premium/AccountMenu.svelte";
+  import { account } from "./lib/premium/account.svelte";
   import { cloudBackup } from "./lib/components/authenticator/cloud.svelte";
   import { updates } from "./lib/updates.svelte";
   import { getPlatform } from "./lib/platform";
@@ -29,6 +32,13 @@
   // finish after the user switched tabs) it reads "Online" wherever you are.
   // The badge only observes: it never starts cloud activity itself.
   const connectivity = $derived.by(() => {
+    if (account.busy > 0) {
+      return {
+        online: true,
+        label: "Online · Premium",
+        title: "Talking to the CoreTools account server (sign-in or the Premium check). Only your email and session are sent — never your data.",
+      };
+    }
     if (cloudBackup.activity) {
       return {
         online: true,
@@ -84,23 +94,25 @@
       <button class:active={tab === "polish"} onclick={() => (tab = "polish")}>
         Grammar-Polisher
       </button>
+      <!-- Premium tools carry a star until Premium is on. It's aria-hidden so
+           the tab's accessible name stays the tool's name. -->
       <button
         class:active={tab === "authenticator"}
         onclick={() => (tab = "authenticator")}
       >
-        Authenticator
+        Authenticator{#if !account.premium}<span class="pro" aria-hidden="true" title="Premium">★</span>{/if}
       </button>
       <button
         class:active={tab === "credentials"}
         onclick={() => (tab = "credentials")}
       >
-        Credential-Manager
+        Credential-Manager{#if !account.premium}<span class="pro" aria-hidden="true" title="Premium">★</span>{/if}
       </button>
       <button class:active={tab === "json"} onclick={() => (tab = "json")}>
         JSON-Studio
       </button>
       <button class:active={tab === "codec"} onclick={() => (tab = "codec")}>
-        Codec
+        Codec{#if !account.premium}<span class="pro" aria-hidden="true" title="Premium">★</span>{/if}
       </button>
     </nav>
     <div class="header-right">
@@ -122,6 +134,7 @@
           v{__APP_VERSION__}
         </button>
       {/if}
+      <AccountMenu />
       <button
         class="theme-toggle"
         onclick={toggleTheme}
@@ -201,11 +214,13 @@
         {:else if tab === "polish"}
           {#await loadPolisher() then module}<module.default />{/await}
         {:else if tab === "authenticator"}
-          <Authenticator />
+          <PremiumGate feature="authenticator"><Authenticator /></PremiumGate>
         {:else if tab === "credentials"}
-          <CredentialManager />
+          <PremiumGate feature="credentials"><CredentialManager /></PremiumGate>
         {:else if tab === "codec"}
-          {#await loadCodec() then module}<module.default />{/await}
+          <PremiumGate feature="codec">
+            {#await loadCodec() then module}<module.default />{/await}
+          </PremiumGate>
         {:else}
           {#await loadJsonStudio()}
             <p class="loading muted">Loading JSON-Studio…</p>
@@ -381,6 +396,12 @@
   .tabs button.active {
     color: var(--accent);
     font-weight: 600;
+  }
+  .pro {
+    margin-left: 5px;
+    font-size: 10px;
+    color: var(--accent);
+    vertical-align: 1px;
   }
   /* Underline drawn inside the button box: a negative margin would be
      clipped by the scroller, and an inset box-shadow leaves faint vertical
