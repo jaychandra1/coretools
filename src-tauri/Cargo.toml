@@ -45,7 +45,7 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 sha2 = "0.10"
 base64 = "0.22"
-getrandom = "0.2"
+getrandom = "0.4"
 
 # Premium sign-in (src/account.rs): verifies the account server's Ed25519
 # Premium pass offline. Already built for rustls (reqwest's TLS) — MUST stay
