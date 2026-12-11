@@ -678,7 +678,7 @@
     white-space: nowrap;
   }
   .cloud-chip.compact {
-    aspect-ratio: 1;
+    width: var(--control-h);
     padding: 0;
     justify-content: center;
   }

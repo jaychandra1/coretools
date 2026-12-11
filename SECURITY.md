@@ -4,7 +4,7 @@ CoreTools is designed to be a **trustworthy, offline-first** local tool. This
 document describes the concrete measures that back that claim, so the design can
 be audited rather than taken on faith.
 
-## 1. Offline by default — two opt-in network features, no telemetry
+## 1. Offline by default — opt-in network features only, no telemetry
 
 - **No telemetry, ever.** There is no analytics SDK, no crash reporter, no
   automatic update pinger (the update check below stays off until you turn
@@ -43,13 +43,20 @@ be audited rather than taken on faith.
     app runs from its MSIX package (`GetCurrentPackageFullName`,
     `src-tauri/src/updates.rs`), it registers no updater and draws no update
     prompt, setting or banner, so it never reads the release repository.
+  - **Premium sign-in.** Only once you sign in for Premium (or ask for a
+    sign-in code): the app talks to the CoreTools account server — one
+    origin compiled into the build — to mail the code, to check Premium when
+    a Premium tool opens (an answer is reused for five minutes), and to
+    start or list your payments. Requests carry your email or session token
+    and nothing from the tools. Details in [§9](#9-premium-accounts-email-sign-in-no-license-keys).
 
   Every other tool — Diff-Checker, YML-Validator, Grammar-Polisher,
   JSON-Studio, Codec — has no network path whatsoever.
 - **That network code lives in Rust, not the webview.** All HTTP is made by
-  `src-tauri/src/cloud.rs` (fixed Google endpoints) and
+  `src-tauri/src/cloud.rs` (fixed Google endpoints),
   `src-tauri/src/updates.rs` (one fixed URL, size-capped, and the release
-  link it returns must point into the public release repository). The
+  link it returns must point into the public release repository) and
+  `src-tauri/src/account.rs` (fixed paths on the one account server). The
   webview itself still cannot reach any remote origin (see the CSP below), so
   the page that holds decrypted secrets has no way to send anything off the
   device; it can only ask the backend for a fixed set of operations.
@@ -67,14 +74,19 @@ be audited rather than taken on faith.
   plugins/embeds. `'wasm-unsafe-eval'` lets the page compile WebAssembly —
   the Argon2id key derivation (§8) — and nothing else: JavaScript `eval`,
   `new Function` and inline scripts stay blocked. The web build at `/app`
-  serves the same policy. Cloud backup and the update check did not relax it.
+  serves the same policy, except that its `connect-src` also allows the
+  account server's origin: the browser has no Rust layer to make that
+  request for it (`scripts/build-web.mjs` refuses a build whose server
+  `vercel.json` doesn't allow). Cloud backup, the update check and Premium
+  sign-in did not relax the desktop policy.
 - **No outbound capability is granted to the webview.** Tauri's capability
   model (`src-tauri/capabilities/default.json`) grants only `core:default`.
   There is no HTTP plugin, no shell plugin, and no filesystem-scope plugin.
 - **The header badge tells the truth per section.** It reads **Offline** in
   every tool, and **Online** only on the Authenticator tab while Google Drive
   backup is connected — or, on any tab, while a backup or sign-in is actually
-  in flight. The badge only observes state; it never triggers a request.
+  in flight, or while the account server is being asked about Premium
+  (**Online · Premium**). The badge only observes state; it never triggers a request.
 
 ## 2. In-memory by default — persistence only where it *is* the feature
 
@@ -735,6 +747,87 @@ existing extension backups and to produce extension-importable exports at the
 user's explicit request. Anything imported through it is immediately
 re-encrypted with the AES-GCM vault; the app's own at-rest storage never uses
 the legacy scheme.
+
+## 9. Premium accounts (email sign-in, no license keys)
+
+Authenticator, Credential-Manager and Codec are Premium. There are no license
+keys and nothing to activate: a person signs in with their email and the
+account server (`server/`, a Cloudflare Worker on Neon Postgres; contract in
+[server/API.md](./server/API.md)) says whether that email has Premium.
+
+### Sign-in
+
+- A 6-digit code is mailed to the address. It works once, for 10 minutes,
+  with 5 attempts; only the newest code counts, and only
+  `HMAC-SHA256(CODE_PEPPER, email:code)` is stored. At most 5 codes per email
+  and 20 per IP per hour, and at most 12 code entries per email per day and
+  30 per IP per hour across all codes — 12 guesses a day at a
+  one-in-a-million code, however many codes are asked for. IPv6 addresses
+  count per /64. The limits are atomic counters (`server/src/limits.ts`), so
+  parallel requests can't slip past them. The trade-off: someone hammering
+  an email blocks its sign-in until the day's window ends.
+- Asking for a code answers the same whether or not an account exists, so the
+  endpoint doesn't reveal who has one.
+- A session token is 256 random bits; only its SHA-256 is stored. Desktop
+  sessions last 90 days, web 30, the account page 7.
+- **Desktop:** the token lives in the OS keychain (`io.coretools.account`)
+  and never crosses IPC; Rust talks only to fixed paths on the one origin in
+  `CORETOOLS_ACCOUNT_API`, never follows redirects (they could carry the
+  token off-origin), and caps every body. The uninstaller's "delete the
+  application data" removes the entry with the vault.
+- **Browser (`/app`):** the token is in that site's `localStorage`, sent as a
+  bearer token with `credentials: "omit"`; the server's CORS allows only the
+  origins in `ALLOWED_ORIGINS` and never credentials.
+- **Account page and admin portal** (served by the Worker): an `HttpOnly;
+  Secure; SameSite=Strict` `__Host-` cookie, and every state-changing request
+  must carry the Worker's own `Origin`. Bearer tokens and cookies are bound to
+  their kind of session, so one can't be replayed through the other door.
+
+### Who decides Premium
+
+- **The server, on every check.** `premium` is true only when the account's
+  `premium_status` is `active` and, for a monthly or yearly plan, its end is
+  still ahead. Nothing the client sends can set it: Premium turns on only when
+  an admin confirms a payment or grants it (both written to an audit table in
+  the same statement as the change).
+- **Opening a Premium tool asks the server** (at most every five minutes).
+  The app reuses no answer older than that, and a "no" closes the tool.
+- **Offline, a signed pass stands in.** With each "yes" the server sends a
+  pass: `{email, plan, interval, premiumUntil, iat, exp}` signed with Ed25519.
+  The app accepts it only if the signature verifies against the public key
+  built into it (`CORETOOLS_PREMIUM_PUBKEY` / `VITE_PREMIUM_PUBKEY`), the email
+  matches, `iat` isn't more than five minutes ahead and `exp` hasn't passed.
+  `exp` is at most 30 days out and never past the plan's end. A pass that
+  doesn't verify is never stored; a server "no" deletes the stored one.
+- **Server-side Premium endpoints** go through `requirePremium()`, which
+  checks the session and the database on every request
+  (`GET /api/premium/pass` is the first; future server features use the same
+  gate).
+
+### Admin
+
+`/admin/` accepts only cookie sessions whose email is in `ADMIN_EMAILS` — an
+app's bearer token can't reach the admin API, even an admin's — and the admin
+API sends no CORS headers. Every grant, revoke, confirmation, rejection and
+refund is written to `admin_actions` together with the change.
+
+### Limits (accepted)
+
+- **The Premium tools run on the user's device, from public MIT-licensed
+  source.** Anyone who builds CoreTools themselves can remove the gate. The
+  check protects the official builds; only server-side features can be
+  enforced against a modified client.
+- **Revocation reaches an offline device late.** A revoked account loses
+  Premium at its next check; a device that stays offline keeps it until its
+  pass expires (at most 30 days).
+- **Locked vault tools still release their data.** Without Premium, the
+  Authenticator and Credential-Manager can still be unlocked to export their
+  contents (encrypted backup file, or the extension format after the S-9
+  confirmation). Nothing else in them is reachable, but nobody is ever locked
+  out of their own 2FA secrets or logins.
+- **Payments are manual.** Buyers pay the developer directly and quote a
+  reference; an admin confirms the money arrived. No card or bank details
+  pass through CoreTools.
 
 ## Reporting a vulnerability
 

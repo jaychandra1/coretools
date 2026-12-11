@@ -29,6 +29,18 @@ updates:
       - dependency-name: monaco-editor
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
+  # The account server (server/, a Cloudflare Worker), its own package.
+  - package-ecosystem: npm
+    directory: /server
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    groups:
+      server-npm-minor-patch:
+        update-types: ["minor", "patch"]
+
   - package-ecosystem: cargo
     directory: /src-tauri
     schedule:

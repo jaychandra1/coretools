@@ -1,0 +1,30 @@
+{
+  "name": "coretools-account-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CoreTools account server: email sign-in, Premium entitlements, manual payments and the admin portal (Cloudflare Worker + Neon Postgres).",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "check": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "test": "vitest run",
+    "migrate": "node scripts/migrate.mjs",
+    "keys": "node scripts/generate-pass-key.mjs",
+    "dev:local": "node scripts/local.mjs"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.16",
+    "@types/node": "^24.19.2",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0",
+    "wrangler": "^4.160.1"
+  }
+}

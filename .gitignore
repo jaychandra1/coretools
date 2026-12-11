@@ -13,6 +13,9 @@ website/downloads/*.dmg
 website/downloads/*.AppImage
 website/downloads/SHA256SUMS.txt
 
+# Signing keys never belong in the repository (DEPLOYMENT.md, In-app updates).
+*.key
+
 # Playwright output
 test-results/
 playwright-report/

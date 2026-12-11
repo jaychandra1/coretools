@@ -95,6 +95,40 @@ jobs:
       - name: Installer template is upstream + CoreTools patches
         run: node scripts/installer-template.mjs
 
+  server:
+    # The account server (server/, a Cloudflare Worker): email sign-in,
+    # Premium entitlements, manual payments and the admin API. The tests run
+    # the real handlers and SQL against PGlite (Postgres in WebAssembly).
+    name: Account server (type-check, tests, audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install dependencies (lockfile-exact)
+        run: npm ci
+
+      - name: Type-check (Worker and tests)
+        run: npm run check
+
+      - name: Tests (vitest + PGlite)
+        run: npm test
+
+      - name: Production dependency audit (must be clean)
+        run: npm audit --omit=dev --audit-level=low
+
   e2e:
     # The production web build in a real browser (audit F-17): Argon2id in
     # WebAssembly, IndexedDB, lock/unlock, sealed metadata, the audit chain.
@@ -288,10 +322,10 @@ jobs:
         working-directory: src-tauri
         run: cargo clippy --all-targets -- -D warnings
 
-      # installer/hooks.nsh forgets the Google sign-in only when "Delete the
-      # application data" is ticked — never when an update runs the old
-      # uninstaller. Run all three cases against a throwaway credential with
-      # the real name (this runner is discarded afterwards).
+      # installer/hooks.nsh forgets the Google and CoreTools account sign-ins
+      # only when "Delete the application data" is ticked — never when an
+      # update runs the old uninstaller. Run all three cases against throwaway
+      # credentials with the real names (this runner is discarded afterwards).
       - name: Uninstaller hook
         if: steps.changes.outputs.rust == 'true'
         working-directory: src-tauri/installer
@@ -300,10 +334,13 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
           if (-not (Test-Path $makensis)) { choco install nsis -y --no-progress | Out-Null }
-          $target = 'google.io.coretools.authenticator.cloud'
-          function Test-SignIn {
+          $targets = @('google.io.coretools.authenticator.cloud', 'session.io.coretools.account')
+          function Test-Target([string]$target) {
             [bool]((cmdkey "/list:$target") -match "Target:.*$([regex]::Escape($target))")
           }
+          # Every sign-in still there / none of them left.
+          function Test-SignIn { -not ($targets | Where-Object { -not (Test-Target $_) }) }
+          function Test-AnySignIn { [bool]($targets | Where-Object { Test-Target $_ }) }
           function Invoke-Hook([int]$update, [int]$deleteAppData, [switch]$Confirm) {
             $exe = Join-Path $env:RUNNER_TEMP "hook-$update-$deleteAppData-$([int][bool]$Confirm).exe"
             $flags = @("/DOUT=$exe", "/DUPDATE=$update", "/DDELETE_APP_DATA=$deleteAppData")
@@ -312,18 +349,20 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "makensis failed ($LASTEXITCODE)" }
             Start-Process -FilePath $exe -Wait
           }
-          cmdkey "/generic:$target" /user:google /pass:ci-placeholder | Out-Null
-          if (-not (Test-SignIn)) { throw 'Could not create the test credential' }
+          foreach ($target in $targets) {
+            cmdkey "/generic:$target" /user:ci /pass:ci-placeholder | Out-Null
+          }
+          if (-not (Test-SignIn)) { throw 'Could not create the test credentials' }
           Invoke-Hook 1 1
-          if (-not (Test-SignIn)) { throw 'An update removed the Google sign-in' }
+          if (-not (Test-SignIn)) { throw 'An update removed a sign-in' }
           Invoke-Hook 0 0
-          if (-not (Test-SignIn)) { throw 'A plain uninstall removed the Google sign-in' }
+          if (-not (Test-SignIn)) { throw 'A plain uninstall removed a sign-in' }
           # The confirmation's default (and silent) answer is No: the data stays.
           Invoke-Hook 0 1 -Confirm
-          if (-not (Test-SignIn)) { throw 'Unconfirmed "Delete the application data" removed the Google sign-in' }
+          if (-not (Test-SignIn)) { throw 'Unconfirmed "Delete the application data" removed a sign-in' }
           Invoke-Hook 0 1
-          if (Test-SignIn) { throw '"Delete the application data" left the Google sign-in behind' }
-          Write-Host 'Uninstaller hook: sign-in kept on update, plain uninstall and unconfirmed deletion; removed with app data.'
+          if (Test-AnySignIn) { throw '"Delete the application data" left a sign-in behind' }
+          Write-Host 'Uninstaller hook: sign-ins kept on update, plain uninstall and unconfirmed deletion; removed with app data.'
 
       # Build the real NSIS installer (debug binary: the installer script is
       # what's under test) and check it was made from our patched template.
@@ -362,7 +401,7 @@ jobs:
     # commit only after the web checks pass, so an untested commit can never
     # reach the public site (audit F-04).
     name: Promote to production (website)
-    needs: [web, e2e]
+    needs: [web, e2e, server]
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
@@ -397,7 +436,7 @@ jobs:
     # version` + `git push --follow-tags`) already exists by the time this
     # job runs, so it does nothing and the tag push alone starts the release.
     name: Tag a new version (starts the release)
-    needs: [web, e2e, rust, rust-windows]
+    needs: [web, e2e, server, rust, rust-windows]
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:

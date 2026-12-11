@@ -115,6 +115,19 @@ describe("AES-256 with a raw key", () => {
     expect(text(decrypted.bytes)).toBe("hello GCM");
   });
 
+  it("refuses a key + IV that already encrypted a different message", async () => {
+    const key = generateKeyHex();
+    const first = await encryptWithKey("message A", key, "", "gcm", "hex");
+    // The same message again is harmless (same ciphertext)…
+    const again = await encryptWithKey("message A", key, first.params.iv, "gcm", "hex");
+    expect(again.output).toBe(first.output);
+    // …a different one would leak both.
+    await expect(encryptWithKey("message B", key, first.params.iv, "gcm", "hex")).rejects.toThrow(/already encrypted a different message/);
+    // A fresh IV, or another key, is fine.
+    await expect(encryptWithKey("message B", key, "", "gcm", "hex")).resolves.toBeTruthy();
+    await expect(encryptWithKey("message B", generateKeyHex(), first.params.iv, "gcm", "hex")).resolves.toBeTruthy();
+  });
+
   it("explains wrong sizes and wrong keys", async () => {
     await expect(encryptWithKey("x", "abcd", "", "gcm", "hex")).rejects.toThrow(/32 bytes \(64 hex digits\); this one is 2 bytes/);
     await expect(encryptWithKey("x", KEY, "0011", "cbc", "hex")).rejects.toThrow(/IV for AES-CBC is 16 bytes/);

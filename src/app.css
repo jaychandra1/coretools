@@ -28,6 +28,12 @@
   --removed-fg: #a11414;
   --danger: #c0392b;
   --radius: 8px;
+  /* One height for every toolbar control (buttons, fields, selects,
+     segmented controls), so rows line up from section to section. */
+  --control-h: 32px;
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --shadow-md: 0 4px 16px -4px rgba(16, 24, 40, 0.12), 0 2px 4px -2px rgba(16, 24, 40, 0.06);
+  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
     "Liberation Mono", monospace;
   --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica,
@@ -51,6 +57,8 @@
   --removed-bg: #3a1a1a;
   --removed-fg: #ff9d9d;
   --danger: #ff6b5e;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 6px 20px -6px rgba(0, 0, 0, 0.55), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
 
   color-scheme: dark;
 }
@@ -72,6 +80,8 @@
     --removed-bg: #3a1a1a;
     --removed-fg: #ff9d9d;
     --danger: #ff6b5e;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 6px 20px -6px rgba(0, 0, 0, 0.55), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
 
     color-scheme: dark;
   }
@@ -150,10 +160,46 @@ textarea {
   tab-size: 2;
 }
 
+/* Text fields and selects a component doesn't style itself look like the
+   rest (a component's own styles are more specific and win). */
+input:where([type="text"], [type="email"], [type="password"], [type="search"], [type="number"], [type="url"], :not([type])),
+select {
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+input:where([type="text"], [type="email"], [type="password"], [type="search"], [type="number"], [type="url"], :not([type])) {
+  padding: 7px 10px;
+}
+select {
+  padding: 6px 8px;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 0.85;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--accent);
+}
+
+/* One focus ring everywhere, for keyboard users (mouse clicks on buttons
+   don't show it). */
 textarea:focus,
-button:focus-visible {
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[role="tab"]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
 .mono {
@@ -171,4 +217,13 @@ button:focus-visible {
 ::-webkit-scrollbar-thumb {
   background: var(--border);
   border-radius: 6px;
+  /* A slimmer thumb inside the track. */
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--text-muted) 45%, transparent);
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
 }

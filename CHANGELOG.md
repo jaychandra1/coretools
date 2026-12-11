@@ -16,6 +16,44 @@ changing anything when `## [Unreleased]` is empty.
 
 ## [Unreleased]
 
+### Added
+
+- **Premium, with no license keys.** Authenticator, Credential-Manager and
+  Codec are now Premium; every other tool stays free. Sign in with your
+  email — CoreTools emails a one-time code, no password — and Premium
+  unlocks wherever you sign in with that email, desktop or web. A locked
+  tool shows what it does and the prices, and lets you pick a plan: you get
+  a payment reference and the payment details, and once the payment is
+  confirmed Premium turns on by itself. Premium keeps working offline for up
+  to 30 days. If Premium ends, the Authenticator and Credential-Manager
+  still let you unlock and export your data. The account server and its
+  admin portal are new in `server/`.
+
+### Changed
+
+- **Cleaner, more consistent screens.** Every section's toolbar now has the
+  same control height, so rows line up as you switch tools. Codec's
+  categories use the same tab style as JSON-Studio. Grammar-Polisher's
+  suggestions panel lines up with the editor and has a proper header. Every
+  text field and dropdown shows the same focus ring. On phones and narrow
+  windows the tools get a row of their own, and the open one stays in view.
+  The Credential-Manager toolbar no longer runs off the edge.
+
+### Security
+
+- **Codec never reuses an encryption IV.** Swapping a result back to
+  Encrypt used to keep the previous IV, so the next message could be
+  encrypted with the same key and IV. With AES-GCM that exposes both
+  messages. Encrypt now starts with a fresh random IV, and refuses a key and
+  IV that already encrypted a different message. Decrypted text copied from
+  Codec is cleared from the clipboard after 30 seconds.
+- **Harder-to-abuse sign-in.** Wrong-code guesses are capped per email per
+  day across all codes, as well as per IP; the limits are atomic, so
+  parallel requests can't get past them; IPv6 addresses count per /64.
+  Granting time-limited Premium no longer shortens a lifetime one, and the
+  admin audit trail records the state before each change and the expected
+  payment amount.
+
 ## [1.6.0] — 2026-11-02
 
 ### Added

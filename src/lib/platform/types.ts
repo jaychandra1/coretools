@@ -1,4 +1,7 @@
 import type { RemoteBackup } from "../core/authenticator/cloud-sync";
+import type { AccountBridge } from "../premium/types";
+
+export type { AccountBridge } from "../premium/types";
 
 /** A text file loaded into memory. */
 export interface LoadedFile {
@@ -112,6 +115,11 @@ export interface Platform {
   readonly storeInstall?: boolean;
   /** Local diagnostics log (F-16). Desktop only. */
   readonly diagnostics?: DiagnosticsBridge;
+  /**
+   * Premium accounts (email sign-in + the server's Premium check). Desktop:
+   * through Rust. Browser: fetch, only in builds configured with a server.
+   */
+  readonly account?: AccountBridge;
   /**
    * Tell the host the QR scanner is (or stops) using the camera, so camera
    * access is granted only while it is open (L1). Desktop only.

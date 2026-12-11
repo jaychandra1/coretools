@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { mockAccount } from "./account-mock";
 
 // A throwaway test password; each test runs in a fresh browser profile.
 const PASSWORD = "tram violet kettle ninety";
@@ -17,7 +18,10 @@ async function createVault(page: Page) {
   await page.getByRole("button", { name: "Close dialog" }).click();
 }
 
-test.beforeEach(async ({ page }) => {
+// The tools behind Premium (Authenticator, Credential-Manager, Codec) are
+// tested as a signed-in Premium account; e2e/premium.spec.ts covers the gate.
+test.beforeEach(async ({ page, context }) => {
+  await mockAccount(context, { signedIn: true, premium: true });
   await page.goto("./");
 });
 

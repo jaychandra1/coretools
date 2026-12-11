@@ -1,0 +1,34 @@
+// CoreTools account server. Setup: server/README.md.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "coretools-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  // The account page and admin portal. The Worker runs first for every
+  // request so the pages get the security headers set in src/index.ts.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "run_worker_first": true
+  },
+  // Daily clean-up of spent sign-in codes and old sessions (free on all plans).
+  "triggers": { "crons": ["17 3 * * *"] },
+  "observability": { "enabled": true },
+  // Public settings. Secrets (DATABASE_URL, PASS_SIGNING_KEY, CODE_PEPPER,
+  // RESEND_API_KEY or BREVO_API_KEY, ADMIN_EMAILS) are set with
+  // `npx wrangler secret put NAME` and never committed.
+  "vars": {
+    "ENVIRONMENT": "production",
+    "EMAIL_PROVIDER": "brevo",
+    "EMAIL_FROM": "",
+    "EMAIL_FROM_NAME": "CoreTools",
+    "ALLOWED_ORIGINS": "https://coretools-chi.vercel.app",
+    "PLAN_CURRENCY": "USD",
+    "PLAN_PRICES": "lifetime=29,year=12",
+    "PAYMENT_METHODS": "[]",
+    "PAYMENT_NOTE": "Put your payment reference in the payment's note. Premium turns on within 24 hours of the payment arriving.",
+    "SALES_CONTACT": ""
+  }
+}

@@ -171,6 +171,25 @@ const rawParams = (cipher: RawCipher, iv: Uint8Array, bytes: number, verified = 
   ciphertextBytes: bytes,
 });
 
+/**
+ * Key + IV pairs this session has encrypted with, as SHA-256 fingerprints
+ * (never the key itself). GCM with a repeated IV under one key leaks the
+ * XOR of the plaintexts and the authentication key; CBC leaks equal
+ * prefixes. So a key + IV that already encrypted a different message is
+ * refused (the same message again gives the same ciphertext: harmless).
+ */
+const usedIvs = new Map<string, string>();
+
+async function sha256Hex(...parts: Uint8Array[]): Promise<string> {
+  const data = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    data.set(part, offset);
+    offset += part.length;
+  }
+  return toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", data)));
+}
+
 /** Encrypt with a raw key. An empty IV gets a random one (shown in the parameters). */
 export async function encryptWithKey(
   plaintext: string | Uint8Array,
@@ -181,8 +200,16 @@ export async function encryptWithKey(
 ): Promise<AesResult> {
   const key = rawKey(keyHex);
   const iv = ivHex.trim() ? rawIv(ivHex, cipher) : random(cipher === "gcm" ? GCM_IV_BYTES : CBC_IV_BYTES);
+  const message = asInput(plaintext);
+  const pair = await sha256Hex(new Uint8Array([cipher === "gcm" ? 1 : 2]), key, iv);
+  const digest = await sha256Hex(message);
+  const earlier = usedIvs.get(pair);
+  if (earlier !== undefined && earlier !== digest) {
+    throw new Error("This IV already encrypted a different message with this key. Every message needs its own IV — clear the IV field to get a random one.");
+  }
   const cryptoKey = await importRaw(key, cipher, "encrypt");
-  const ciphertext = new Uint8Array(await crypto.subtle.encrypt(algorithm(cipher, iv), cryptoKey, asInput(plaintext) as BufferSource));
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt(algorithm(cipher, iv), cryptoKey, message as BufferSource));
+  usedIvs.set(pair, digest);
   return {
     output: encoding === "hex" ? toHex(ciphertext) : toBase64(ciphertext),
     bytes: ciphertext,

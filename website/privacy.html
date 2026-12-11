@@ -6,7 +6,7 @@
     <title>Privacy Policy — CoreTools</title>
     <meta
       name="description"
-      content="How CoreTools handles your data: local processing, no telemetry, and an optional end-to-end encrypted Google Drive backup for the Authenticator."
+      content="How CoreTools handles your data: local processing, no telemetry, an email-only account for Premium, and an optional end-to-end encrypted Google Drive backup."
     />
     <meta name="author" content="JDG Initiates" />
     <meta name="theme-color" content="#0b0d12" />
@@ -95,19 +95,20 @@
       <article class="container policy">
         <p class="eyebrow">Legal</p>
         <h1>Privacy Policy</h1>
-        <p class="muted updated">Effective 21 October 2026 · CoreTools by JDG Initiates</p>
+        <p class="muted updated">Effective 12 November 2026 · CoreTools by JDG Initiates</p>
 
         <div class="summary">
           <ul>
-            <li>CoreTools runs on your device. There are no CoreTools servers, no accounts with us, no analytics and no telemetry.</li>
+            <li>CoreTools runs on your device. There are no analytics and no telemetry.</li>
             <li>We, the developers, never receive your files, text, codes or secrets.</li>
-            <li>The only feature that uses the internet is the optional <strong>Google Drive backup</strong> in the Authenticator. It is off until you connect it, and it uploads only data encrypted on your device with your own password.</li>
+            <li>If you sign in for <strong>Premium</strong>, our account server keeps your email address and your Premium and payment records — nothing else. Using CoreTools without Premium needs no account.</li>
+            <li>The optional <strong>Google Drive backup</strong> is off until you connect it, and it uploads only data encrypted on your device with your own password.</li>
           </ul>
         </div>
 
         <h2>1. Who we are</h2>
         <p>
-          CoreTools is a free desktop and in-browser toolkit published by JDG
+          CoreTools is a desktop and in-browser toolkit (free, with optional Premium tools) published by JDG
           Initiates (“we”, “us”). This policy covers the CoreTools desktop
           application, the in-browser version at <code>/app</code>, and this
           website.
@@ -225,7 +226,63 @@
           never read by people.
         </p>
 
-        <h2>5. This website, downloads and update notifications</h2>
+        <h2>5. CoreTools account and Premium (optional)</h2>
+        <p>
+          Authenticator, Credential-Manager and Codec are Premium tools. To use
+          them you sign in with your email address: we email you a one-time
+          code, and our account server tells the app whether that email has
+          Premium. There are no passwords and no license keys. Everything the
+          tools themselves process stays on your device, exactly as described
+          above — the account server never receives your files, text, 2FA
+          secrets, saved logins or anything you type into the tools.
+        </p>
+        <h3>What the account server keeps</h3>
+        <ul>
+          <li><strong>Your email address</strong>, which is your account.</li>
+          <li><strong>Your Premium status</strong>: plan, purchase date and, for a monthly or yearly plan, when it ends.</li>
+          <li>
+            <strong>Payment records</strong>: the plan, amount, currency, the
+            payment reference we give you, its status, and — if you send it to
+            us with your payment — your bank's, UPI's or PayPal's transaction
+            id. You pay us directly; we never see or store card or bank
+            account numbers.
+          </li>
+          <li>
+            <strong>Sign-in records</strong>: a hashed copy of each one-time
+            code (deleted after two days), and for each signed-in device a
+            hashed session token, the time it was created and last used, its
+            IP address and the app's user agent, kept to secure your account
+            and deleted 30 days after the session ends. Each code request's IP
+            address is used to limit abuse.
+          </li>
+        </ul>
+        <h3>When the app contacts the account server</h3>
+        <p>
+          Only after you sign in, or when you ask for a sign-in code: when you
+          open a Premium tool (at most every few minutes), when you choose a
+          plan, and when you sign out. Each request carries your session and
+          nothing from the tools. A signed-in desktop app keeps its session in
+          your operating system's credential store (Windows Credential Manager
+          or Keychain); the in-browser version keeps it in that browser's local
+          storage. To keep Premium working without internet, the app also keeps
+          a Premium pass our server signed, valid for up to 30 days.
+        </p>
+        <h3>Who processes it</h3>
+        <p>
+          The account server runs on Cloudflare Workers, stores its records in
+          a Neon Postgres database, and sends sign-in codes through our email
+          provider. They process this data only to provide the service to us.
+        </p>
+        <h3>Keeping and deleting it</h3>
+        <p>
+          We keep your account and payment records while your account exists,
+          and payment records for as long as accounting rules require. Signing
+          out ends the session on our server and removes it from your device.
+          To delete your account, email us from the address it uses (see
+          Contact).
+        </p>
+
+        <h2>6. This website, downloads and update notifications</h2>
         <p>
           This website uses no cookies, analytics or third-party scripts. It is
           hosted on Vercel, and installers are downloaded from GitHub; both may
@@ -255,27 +312,30 @@
           process.
         </p>
 
-        <h2>6. Sharing and selling</h2>
+        <h2>7. Sharing and selling</h2>
         <p>
-          We do not sell, rent or share personal data, because we do not collect
-          any. The only third party the app itself involves is Google, and only
-          when you connect Google Drive backup yourself.
+          We do not sell, rent or share personal data. The only personal data
+          we hold is the account and payment records of people who sign in for
+          Premium (section 5), processed by the providers named there. The
+          only other third party the app involves is Google, and only when you
+          connect Google Drive backup yourself.
         </p>
 
-        <h2>7. Children</h2>
+        <h2>8. Children</h2>
         <p>
           CoreTools is a general-purpose utility and is not directed at
-          children under 13. We knowingly collect no data from anyone.
+          children under 13. We do not knowingly hold any data about children.
         </p>
 
-        <h2>8. Changes to this policy</h2>
+        <h2>9. Changes to this policy</h2>
         <p>
           If this policy changes, the updated version will be posted on this
           page with a new effective date. Material changes affecting Google
-          Drive backup will also be noted in the release notes.
+          Drive backup or CoreTools accounts will also be noted in the release
+          notes.
         </p>
 
-        <h2>9. Contact</h2>
+        <h2>10. Contact</h2>
         <p>
           Questions about privacy:
           <a href="mailto:coretools.works@gmail.com">coretools.works@gmail.com</a>

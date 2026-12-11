@@ -3,6 +3,9 @@
   import Authenticator from "./lib/components/authenticator/Authenticator.svelte";
   import CredentialManager from "./lib/components/credentials/CredentialManager.svelte";
   import AboutDialog from "./lib/components/AboutDialog.svelte";
+  import PremiumGate from "./lib/components/premium/PremiumGate.svelte";
+  import AccountMenu from "./lib/components/premium/AccountMenu.svelte";
+  import { account } from "./lib/premium/account.svelte";
   import { cloudBackup } from "./lib/components/authenticator/cloud.svelte";
   import { updates } from "./lib/updates.svelte";
   import { getPlatform } from "./lib/platform";
@@ -29,6 +32,13 @@
   // finish after the user switched tabs) it reads "Online" wherever you are.
   // The badge only observes: it never starts cloud activity itself.
   const connectivity = $derived.by(() => {
+    if (account.busy > 0) {
+      return {
+        online: true,
+        label: "Online · Premium",
+        title: "Talking to the CoreTools account server (sign-in or the Premium check). Only your email and session are sent — never your data.",
+      };
+    }
     if (cloudBackup.activity) {
       return {
         online: true,
@@ -68,13 +78,20 @@
   function toggleTheme() {
     theme = theme === "dark" ? "light" : "dark";
   }
+
+  // Narrow windows scroll the tabs sideways: keep the open one in view.
+  let tabsNav: HTMLElement | undefined = $state();
+  $effect(() => {
+    void tab;
+    tabsNav?.querySelector(".active")?.scrollIntoView({ block: "nearest", inline: "center" });
+  });
 </script>
 
 <div class="shell">
   <!-- One bar: tool tabs on the left, status + theme on the right. The app
        name lives in the window title, so it doesn't take a row here. -->
   <header>
-    <nav class="tabs" aria-label="Tools">
+    <nav class="tabs" aria-label="Tools" bind:this={tabsNav}>
       <button class:active={tab === "diff"} onclick={() => (tab = "diff")}>
         Diff-Checker
       </button>
@@ -84,29 +101,31 @@
       <button class:active={tab === "polish"} onclick={() => (tab = "polish")}>
         Grammar-Polisher
       </button>
+      <!-- Premium tools carry a star until Premium is on. It's aria-hidden so
+           the tab's accessible name stays the tool's name. -->
       <button
         class:active={tab === "authenticator"}
         onclick={() => (tab = "authenticator")}
       >
-        Authenticator
+        Authenticator{#if !account.premium}<span class="pro" aria-hidden="true" title="Premium">★</span>{/if}
       </button>
       <button
         class:active={tab === "credentials"}
         onclick={() => (tab = "credentials")}
       >
-        Credential-Manager
+        Credential-Manager{#if !account.premium}<span class="pro" aria-hidden="true" title="Premium">★</span>{/if}
       </button>
       <button class:active={tab === "json"} onclick={() => (tab = "json")}>
         JSON-Studio
       </button>
       <button class:active={tab === "codec"} onclick={() => (tab = "codec")}>
-        Codec
+        Codec{#if !account.premium}<span class="pro" aria-hidden="true" title="Premium">★</span>{/if}
       </button>
     </nav>
     <div class="header-right">
       <span class="mode muted" title={connectivity.title}>
         <span class="dot" class:online={connectivity.online} aria-hidden="true">●</span>
-        {connectivity.label} · {platform.kind === "tauri" ? "Desktop" : "Preview"} ·
+        {connectivity.label}<span class="platform">{` · ${platform.kind === "tauri" ? "Desktop" : "Preview"}`}</span> ·
       </span>
       {#if updates.available}
         <button
@@ -122,6 +141,7 @@
           v{__APP_VERSION__}
         </button>
       {/if}
+      <AccountMenu />
       <button
         class="theme-toggle"
         onclick={toggleTheme}
@@ -201,11 +221,13 @@
         {:else if tab === "polish"}
           {#await loadPolisher() then module}<module.default />{/await}
         {:else if tab === "authenticator"}
-          <Authenticator />
+          <PremiumGate feature="authenticator"><Authenticator /></PremiumGate>
         {:else if tab === "credentials"}
-          <CredentialManager />
+          <PremiumGate feature="credentials"><CredentialManager /></PremiumGate>
         {:else if tab === "codec"}
-          {#await loadCodec() then module}<module.default />{/await}
+          <PremiumGate feature="codec">
+            {#await loadCodec() then module}<module.default />{/await}
+          </PremiumGate>
         {:else}
           {#await loadJsonStudio()}
             <p class="loading muted">Loading JSON-Studio…</p>
@@ -382,6 +404,12 @@
     color: var(--accent);
     font-weight: 600;
   }
+  .pro {
+    margin-left: 5px;
+    font-size: 10px;
+    color: var(--accent);
+    vertical-align: 1px;
+  }
   /* Underline drawn inside the button box: a negative margin would be
      clipped by the scroller, and an inset box-shadow leaves faint vertical
      edge lines in Chromium/WebView2. */
@@ -401,6 +429,35 @@
   }
   .tab-panel {
     animation: panel-in 0.25s ease;
+  }
+  /* Phones and narrow windows: status and actions on top, then the tools
+     on a full-width row of their own (scrolling sideways), 16px gutters. */
+  @media (max-width: 720px) {
+    header {
+      flex-wrap: wrap;
+      gap: 0;
+      padding: 0 16px 0 2px;
+    }
+    .header-right {
+      order: 1;
+      width: 100%;
+      justify-content: flex-end;
+      padding: 8px 0 2px;
+    }
+    .tabs {
+      order: 2;
+      flex: 1 0 100%;
+    }
+    .platform {
+      display: none;
+    }
+    .update-ask {
+      flex-wrap: wrap;
+      margin: 10px 16px 0;
+    }
+    main {
+      padding: 16px 16px 28px;
+    }
   }
   @keyframes panel-in {
     from {

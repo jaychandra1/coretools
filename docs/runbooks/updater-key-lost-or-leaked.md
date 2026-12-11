@@ -102,7 +102,7 @@ Contain first. Run the commands in Git Bash.
 1. On a trusted machine, offline if you can:
 
    ```bash
-   npx tauri signer generate -w ~/.tauri/coretools-updater-<YYYY>.key
+   npx tauri signer generate -w "$HOME/.tauri/coretools-updater-<YYYY>.key"
    ```
 
    Use a new, long password (a password manager's generator).

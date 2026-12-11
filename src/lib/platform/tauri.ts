@@ -11,6 +11,13 @@ import type {
   UpdateProgress,
 } from "./types";
 import type { RemoteBackup } from "../core/authenticator/cloud-sync";
+import type {
+  AccountBridge,
+  AccountSnapshot,
+  BillingInterval,
+  PaymentRequest,
+  PlanCatalog,
+} from "../premium/types";
 
 /**
  * Windows Hello bridge. Challenges/signatures cross the IPC boundary as plain
@@ -162,6 +169,59 @@ const storeInstall =
   typeof window !== "undefined" &&
   (window as { __CORETOOLS_STORE__?: unknown }).__CORETOOLS_STORE__ === true;
 
+/**
+ * Premium accounts (src-tauri/src/account.rs). Rust owns the network, the
+ * session token (OS keychain) and the signed Premium pass; only the account's
+ * email and what it's entitled to cross IPC. Rejections are the stable
+ * `account_*` tokens of ../premium/types.ts.
+ */
+const tauriAccount: AccountBridge = {
+  async available(): Promise<boolean> {
+    const { invoke } = await import("@tauri-apps/api/core");
+    try {
+      return await invoke<boolean>("account_available");
+    } catch {
+      return false;
+    }
+  },
+  async status(): Promise<AccountSnapshot | null> {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return invoke<AccountSnapshot | null>("account_status");
+  },
+  async requestCode(email: string): Promise<void> {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("account_request_code", { email });
+  },
+  async verifyCode(email: string, code: string): Promise<AccountSnapshot> {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return invoke<AccountSnapshot>("account_verify_code", { email, code });
+  },
+  async check(): Promise<AccountSnapshot> {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return invoke<AccountSnapshot>("account_check");
+  },
+  async signOut(): Promise<void> {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("account_sign_out");
+  },
+  async plans(): Promise<PlanCatalog> {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return invoke<PlanCatalog>("account_plans");
+  },
+  async requestPayment(plan: BillingInterval): Promise<PaymentRequest> {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return invoke<PaymentRequest>("account_request_payment", { plan });
+  },
+  async payments(): Promise<PaymentRequest[]> {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return invoke<PaymentRequest[]>("account_payments");
+  },
+  async openPortal(): Promise<void> {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("account_open_portal");
+  },
+};
+
 const tauriDiagnostics: DiagnosticsBridge = {
   async record(source: string, cause: string): Promise<void> {
     const { invoke } = await import("@tauri-apps/api/core");
@@ -181,6 +241,7 @@ export const tauriPlatform: Platform = {
   updates: storeInstall ? undefined : tauriUpdates,
   storeInstall,
   diagnostics: tauriDiagnostics,
+  account: tauriAccount,
 
   async openExternal(url: string): Promise<void> {
     const { invoke } = await import("@tauri-apps/api/core");
