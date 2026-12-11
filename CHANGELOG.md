@@ -16,6 +16,8 @@ changing anything when `## [Unreleased]` is empty.
 
 ## [Unreleased]
 
+## [1.6.1] — 2026-12-11
+
 ### Added
 
 - **Premium, with no license keys.** Authenticator, Credential-Manager and
