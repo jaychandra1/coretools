@@ -28,6 +28,13 @@ updates:
       # advisories (see src/lib/components/json-studio/monaco-setup.ts).
       - dependency-name: monaco-editor
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # Paired with the tauri crate (src-tauri/Cargo.lock): `tauri build` and
+      # scripts/tauri-versions.mjs refuse an npm package on a different minor
+      # release than the crate. Dependabot can't bump npm and Cargo in one PR,
+      # so a minor bump here alone always fails CI (@tauri-apps/api 2.13.0
+      # against tauri 2.12.5 did). Move them by hand, together; patches still come.
+      - dependency-name: "@tauri-apps/*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   # The account server (server/, a Cloudflare Worker), its own package.
   - package-ecosystem: npm
@@ -60,6 +67,9 @@ updates:
       - dependency-name: webview2-com
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: windows-core
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # The other half of the @tauri-apps/* pairing (npm section above).
+      - dependency-name: "tauri"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: github-actions

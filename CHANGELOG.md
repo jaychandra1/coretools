@@ -53,6 +53,9 @@ changing anything when `## [Unreleased]` is empty.
   Granting time-limited Premium no longer shortens a lifetime one, and the
   admin audit trail records the state before each change and the expected
   payment amount.
+- **Dependencies patched.** fast-xml-parser 5.12.1 (two denial-of-service
+  advisories in XML parsing) and, in the desktop app, serde_json 1.0.157,
+  url 2.5.9, cookie 0.18.3 and rustix 1.1.6, each fixing a RustSec advisory.
 
 ## [1.6.0] — 2026-11-02
 
