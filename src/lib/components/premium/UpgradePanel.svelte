@@ -167,7 +167,12 @@
     {#if catalog.contact}
       <p class="muted small">
         Team or enterprise?
-        <button type="button" class="link" onclick={() => getPlatform().openExternal(catalog!.contact)}>Get in touch</button>
+        {#if catalog.contact.startsWith("mailto:")}
+          <!-- The app opens only web links, so an email address is shown to copy. -->
+          Write to <span class="contact">{decodeURIComponent(catalog.contact.slice(7).split("?")[0] ?? "")}</span>.
+        {:else}
+          <button type="button" class="link" onclick={() => getPlatform().openExternal(catalog!.contact)}>Get in touch</button>
+        {/if}
       </p>
     {/if}
   {/if}
@@ -294,6 +299,11 @@
   .small {
     font-size: 12.5px;
     margin: 0;
+  }
+  .contact {
+    color: var(--text);
+    font-weight: 600;
+    user-select: all;
   }
   .link {
     border: none;

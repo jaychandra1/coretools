@@ -47,6 +47,28 @@ changing anything when `## [Unreleased]` is empty.
   CoreTools it now finds the running app through Windows' Restart Manager
   and asks to close it, and it tidies up the previous version's uninstaller
   afterwards. Updating still always keeps your data.
+- **Cleaner, more consistent screens.** Every section's toolbar now has the
+  same control height, so rows line up as you switch tools. Codec's
+  categories use the same tab style as JSON-Studio. Grammar-Polisher's
+  suggestions panel lines up with the editor and has a proper header. Every
+  text field and dropdown shows the same focus ring. On phones and narrow
+  windows the tools get a row of their own, and the open one stays in view.
+  The Credential-Manager toolbar no longer runs off the edge.
+
+### Security
+
+- **Codec never reuses an encryption IV.** Swapping a result back to
+  Encrypt used to keep the previous IV, so the next message could be
+  encrypted with the same key and IV. With AES-GCM that exposes both
+  messages. Encrypt now starts with a fresh random IV, and refuses a key and
+  IV that already encrypted a different message. Decrypted text copied from
+  Codec is cleared from the clipboard after 30 seconds.
+- **Harder-to-abuse sign-in.** Wrong-code guesses are capped per email per
+  day across all codes, as well as per IP; the limits are atomic, so
+  parallel requests can't get past them; IPv6 addresses count per /64.
+  Granting time-limited Premium no longer shortens a lifetime one, and the
+  admin audit trail records the state before each change and the expected
+  payment amount.
 
 ## [1.5.0] — 2026-10-28
 

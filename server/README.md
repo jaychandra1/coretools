@@ -48,6 +48,10 @@ string (Dashboard → Connect). Then create the tables:
 DATABASE_URL='postgresql://…' npm run migrate
 ```
 
+Run it again after pulling a change that adds a file to `migrations/`
+(for example `0002_rate_limits.sql`): it applies only what's new. Deploy
+the Worker after migrating, never before.
+
 ### 2. Email (Brevo or Resend)
 
 - **Brevo** (300 emails/day free; no domain needed): sign up, verify the

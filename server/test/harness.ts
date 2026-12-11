@@ -1,5 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { handleApi } from "../src/app.js";
 import { loadConfig, type Env } from "../src/config.js";
 import { base64ToBytes } from "../src/crypto.js";
@@ -9,7 +9,13 @@ export const API = "https://api.example";
 export const WEB_APP = "https://app.example";
 export const ADMIN = "admin@example.com";
 
-const schema = readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8");
+// Every migration, in order, as production gets them.
+const migrations = new URL("../migrations/", import.meta.url);
+const schema = readdirSync(migrations)
+  .filter((name) => /^\d{4}_.+\.sql$/.test(name))
+  .sort()
+  .map((name) => readFileSync(new URL(name, migrations), "utf8"))
+  .join("\n");
 
 function toBase64(buffer: ArrayBuffer): string {
   return Buffer.from(buffer).toString("base64");
@@ -103,7 +109,7 @@ export async function createHarness(overrides: Partial<Env> = {}): Promise<Harne
   };
 
   const reset = async () => {
-    await pg.exec(`truncate users, payments, login_codes, sessions, admin_actions restart identity cascade`);
+    await pg.exec(`truncate users, payments, login_codes, sessions, admin_actions, rate_limits restart identity cascade`);
     sent.length = 0;
   };
 

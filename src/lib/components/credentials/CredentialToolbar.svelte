@@ -83,14 +83,15 @@
     gap: 6px;
     margin-left: auto;
   }
-  /* As tall as the row's fields and buttons, and square. */
+  /* As tall as the row's fields and buttons, and square. A fixed size,
+     not aspect-ratio: the row must know the width before it wraps. */
   .actions :global(.icon-btn) {
-    width: auto;
-    height: auto;
-    aspect-ratio: 1;
+    width: var(--control-h);
+    height: var(--control-h);
   }
   .search {
     flex: 1 1 260px;
+    height: var(--control-h);
     display: flex;
     align-items: center;
     gap: 8px;
@@ -115,7 +116,7 @@
     border: none;
     outline: none;
     background: transparent;
-    padding: 8px 0;
+    padding: 0;
     min-width: 0;
   }
   .search .clear {
@@ -126,7 +127,8 @@
     font-size: 12px;
   }
   select {
-    padding: 7px 10px;
+    height: var(--control-h);
+    padding: 0 10px;
     border: 1px solid var(--border);
     border-radius: 8px;
     background: var(--surface);

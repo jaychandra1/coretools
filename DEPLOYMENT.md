@@ -933,10 +933,13 @@ verifies every signature against `TAURI_UPDATER_PUBKEY` (a key pair that
 doesn't match fails here, not on users' machines) and hands only the `.sig`
 files to the publish job, which writes `updater.json`.
 
-1. Generate it on your machine (it asks for a password; keep both safe):
+1. Generate it on your machine (it asks for a password; keep both safe).
+   `$HOME` works in PowerShell and bash alike (a bare `~` isn't expanded
+   for npx on Windows and lands in the current folder), and keep the key
+   out of the repository and out of synced folders such as OneDrive:
 
    ```bash
-   npx tauri signer generate -w ~/.tauri/coretools-updater.key
+   npx tauri signer generate -w "$HOME/.tauri/coretools-updater.key"
    ```
 
 2. **Escrow it now**, before it reaches GitHub (GitHub never shows a secret

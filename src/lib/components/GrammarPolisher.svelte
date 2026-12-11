@@ -100,7 +100,7 @@
       : all.length === 0
         ? text.trim() && status === "ready"
           ? "No issues found"
-          : ""
+          : "Suggestions"
         : `${all.length} suggestion${all.length === 1 ? "" : "s"}`,
   );
 
@@ -419,7 +419,7 @@
       {:else if status === "ready" && text.trim()}
         <p class="clean">✓ No issues found.</p>
       {:else if !text.trim()}
-        <p class="muted small">Suggestions appear here as you type.</p>
+        <p class="muted small empty">Spelling, grammar and style suggestions show up here as you type.</p>
       {/if}
 
       {#if words.length}
@@ -493,7 +493,8 @@
   select {
     font: inherit;
     font-size: 13px;
-    padding: 5px 8px;
+    height: var(--control-h);
+    padding: 0 8px;
     border: 1px solid var(--border);
     border-radius: 6px;
     background: var(--surface);
@@ -645,7 +646,7 @@
 
   .panel {
     position: sticky;
-    top: 8px;
+    top: 0;
     min-width: 0;
     background: var(--surface);
     border: 1px solid var(--border);
@@ -664,8 +665,13 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-bottom: 8px;
-    min-height: 28px;
+    margin: -12px -12px 10px;
+    padding: 0 12px;
+    min-height: calc(var(--control-h) + 8px);
+    border-bottom: 1px solid var(--border);
+  }
+  .empty {
+    margin: 4px 0;
   }
   .summary {
     font-weight: 600;

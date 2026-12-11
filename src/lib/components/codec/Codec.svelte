@@ -8,7 +8,7 @@
   import { detectFormat } from "../../core/codec/inspect";
   import { BCRYPT_COST, BCRYPT_MAX_BYTES } from "../../core/codec/hash";
   import { generateKeyHex, ITERATION_LIMITS } from "../../core/codec/aes";
-  import { copySecret } from "../../secure-clipboard";
+  import { clearSecretLater, copySecret } from "../../secure-clipboard";
   import { getPlatform } from "../../platform";
 
   const platform = getPlatform();
@@ -202,6 +202,8 @@
   async function copy() {
     if (!result?.text) return;
     await copySecret(result.text);
+    // Decrypted plaintext is the one output that's secret by definition.
+    if (codec.tool === "aes-decrypt") clearSecretLater(result.text);
     notify("Copied");
   }
 
@@ -221,7 +223,13 @@
   function swap() {
     const next = tool.swap;
     if (!next || !result) return;
-    if (result.kind === "text" && result.params && options.aesMode === "key") options.aesIv = result.params.iv;
+    // Decrypting needs the IV the encryption used; encrypting again must
+    // never get it back (a repeated GCM IV under one key gives the
+    // plaintexts away), so the field goes empty: a fresh random IV.
+    if (options.aesMode === "key") {
+      if (next === "aes-decrypt" && result.kind === "text" && result.params) options.aesIv = result.params.iv;
+      else if (next === "aes-encrypt") options.aesIv = "";
+    }
     if (result.kind === "text" && result.binary) {
       codec.file = { name: "decoded.bin", bytes: result.binary, text: null };
       codec.input = "";
@@ -622,34 +630,40 @@
     flex-wrap: wrap;
     margin-bottom: 14px;
   }
+  /* The same segmented control as JSON-Studio's modes. */
   .tabs {
     display: inline-flex;
-    padding: 3px;
-    gap: 2px;
-    background: var(--surface-2);
     border: 1px solid var(--border);
-    border-radius: 9px;
+    border-radius: 6px;
+    background: var(--surface);
     overflow-x: auto;
     max-width: 100%;
+    scrollbar-width: none;
   }
   .tabs button {
+    flex-shrink: 0;
+    height: calc(var(--control-h) - 2px);
     border: none;
     background: transparent;
-    border-radius: 6px;
-    padding: 6px 16px;
+    border-radius: 0;
+    padding: 0 16px;
     color: var(--text-muted);
     font-weight: 500;
     white-space: nowrap;
   }
-  .tabs button.active {
-    background: var(--surface);
+  .tabs button:hover:not(.active) {
     color: var(--text);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  }
+  .tabs button.active {
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
   }
   .search {
     width: min(280px, 100%);
-    padding: 7px 12px;
-    border-radius: 7px;
+    height: var(--control-h);
+    padding: 0 12px;
+    border-radius: 6px;
     border: 1px solid var(--border);
     background: var(--surface);
     color: var(--text);
@@ -1091,6 +1105,14 @@
     }
   }
   @media (max-width: 760px) {
+    .tabs,
+    .search {
+      width: 100%;
+    }
+    .tabs button {
+      flex: 1 0 auto;
+      padding: 0 12px;
+    }
     .layout {
       grid-template-columns: minmax(0, 1fr);
     }

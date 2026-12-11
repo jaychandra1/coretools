@@ -609,6 +609,7 @@
   .search-wrap {
     flex: 1;
     min-width: 220px;
+    height: var(--control-h);
     display: flex;
     align-items: center;
     gap: 8px;
@@ -630,7 +631,7 @@
     color: var(--text);
     font-family: inherit;
     font-size: 13px;
-    padding: 8px 0;
+    padding: 0;
   }
   .search-wrap .clear {
     border: none;
@@ -643,6 +644,13 @@
     display: flex;
     gap: 6px;
     flex-wrap: wrap;
+  }
+  /* Icon buttons too: the same height as the text ones and the search. */
+  .toolbar-actions > button {
+    height: var(--control-h);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
   .cloud-indicator {
     position: relative;

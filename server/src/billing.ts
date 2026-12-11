@@ -13,6 +13,7 @@ import { authenticate } from "./auth.js";
 import type { Ctx } from "./context.js";
 import { newPaymentReference } from "./crypto.js";
 import { HttpError, field, json, readJson, toIso } from "./http.js";
+import { enforce } from "./limits.js";
 import type { Config } from "./config.js";
 import type { BillingInterval, PaymentRequest, PaymentRow } from "./types.js";
 
@@ -62,12 +63,7 @@ export async function createPaymentRequest(ctx: Ctx): Promise<Response> {
   );
   if (open) return json(200, toPaymentRequest(open, ctx.config));
 
-  const [recent] = await ctx.db.query<{ count: number }>(
-    `select count(*)::int as count from payments
-      where user_id = $1 and created_at > now() - interval '1 day'`,
-    [user.id],
-  );
-  if (recent!.count >= REQUESTS_PER_DAY) throw new HttpError(429, "rate_limited", 3600);
+  await enforce(ctx.db, [{ key: `payment:user:${user.id}`, window: 86_400, max: REQUESTS_PER_DAY }]);
 
   // References are 40 random bits; retry on the rare collision.
   for (let attempt = 0; attempt < 3; attempt++) {

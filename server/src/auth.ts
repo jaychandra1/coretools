@@ -5,8 +5,12 @@
  *   5 attempts, once. Only HMAC(CODE_PEPPER, email:code) is stored, so a
  *   database leak doesn't hand out working codes. Only the newest code for
  *   an email counts.
- * - At most 5 codes per email and 20 per IP per hour: with 5 attempts each
- *   that's 25 guesses an hour at a one-in-a-million code.
+ * - At most 5 codes per email and 20 per IP (IPv6: per /64) per hour, and
+ *   at most 12 code entries per email per day and 30 per IP per hour,
+ *   across all codes: someone guessing at one email gets 12 tries a day at
+ *   a one-in-a-million code. Limits are atomic counters (limits.ts), so
+ *   parallel requests can't slip past them. The price: someone hammering an
+ *   email blocks its sign-in for the rest of that day.
  * - Asking for a code answers the same whether or not the email has an
  *   account; the account is created at the first successful sign-in.
  * - A session token is 256 random bits; only its SHA-256 is stored. The
@@ -24,14 +28,19 @@ import {
   timingSafeEqual,
 } from "./crypto.js";
 import { HttpError, field, json, readJson, toIso } from "./http.js";
+import { enforce, ipKey } from "./limits.js";
 import type { SessionClient, UserRow } from "./types.js";
 
 export const SESSION_COOKIE = "__Host-ct_session";
 const TOKEN_PATTERN = /^ct_[A-Za-z0-9_-]{43}$/;
 const CODE_TTL_MINUTES = 10;
 const MAX_ATTEMPTS = 5;
+const HOUR = 3600;
+const DAY = 86_400;
 const CODES_PER_EMAIL_PER_HOUR = 5;
 const CODES_PER_IP_PER_HOUR = 20;
+const ENTRIES_PER_EMAIL_PER_DAY = 12;
+const ENTRIES_PER_IP_PER_HOUR = 30;
 const SESSION_DAYS: Record<SessionClient, number> = { desktop: 90, web: 30, portal: 7 };
 
 const DOMAIN_PATTERN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/;
@@ -66,25 +75,10 @@ function codeHash(ctx: Ctx, email: string, code: string): Promise<string> {
 export async function requestCode(ctx: Ctx): Promise<Response> {
   const body = await readJson(ctx.request);
   const email = normalizeEmail(body.email);
-  const [limits] = await ctx.db.query<{
-    by_email: number;
-    by_ip: number;
-    email_wait: number | null;
-  }>(
-    `select
-       (select count(*)::int from login_codes
-         where email = $1 and created_at > now() - interval '1 hour') as by_email,
-       (select count(*)::int from login_codes
-         where ip = $2 and created_at > now() - interval '1 hour') as by_ip,
-       (select ceil(extract(epoch from min(created_at) + interval '1 hour' - now()))::int
-          from login_codes
-         where email = $1 and created_at > now() - interval '1 hour') as email_wait`,
-    [email, ctx.ip],
-  );
-  if (limits!.by_email >= CODES_PER_EMAIL_PER_HOUR) {
-    throw new HttpError(429, "rate_limited", Math.max(60, limits!.email_wait ?? 3600));
-  }
-  if (limits!.by_ip >= CODES_PER_IP_PER_HOUR) throw new HttpError(429, "rate_limited", 3600);
+  await enforce(ctx.db, [
+    { key: `code:email:${email}`, window: HOUR, max: CODES_PER_EMAIL_PER_HOUR },
+    { key: `code:ip:${ipKey(ctx.ip)}`, window: HOUR, max: CODES_PER_IP_PER_HOUR },
+  ]);
 
   const code = newLoginCode();
   const [row] = await ctx.db.query<{ id: string }>(
@@ -118,6 +112,11 @@ export async function verifyCode(ctx: Ctx): Promise<Response> {
   const code = field(body, "code", 20);
   const client = parseClient(field(body, "client", 20));
   if (!/^\d{6}$/.test(code)) throw new HttpError(400, "invalid_code");
+  // Across all codes: a fresh code every few minutes doesn't buy more guesses.
+  await enforce(ctx.db, [
+    { key: `entry:email:${email}`, window: DAY, max: ENTRIES_PER_EMAIL_PER_DAY },
+    { key: `entry:ip:${ipKey(ctx.ip)}`, window: HOUR, max: ENTRIES_PER_IP_PER_HOUR },
+  ]);
 
   const [pending] = await ctx.db.query<{
     id: string;

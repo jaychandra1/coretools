@@ -760,7 +760,12 @@ account server (`server/`, a Cloudflare Worker on Neon Postgres; contract in
 - A 6-digit code is mailed to the address. It works once, for 10 minutes,
   with 5 attempts; only the newest code counts, and only
   `HMAC-SHA256(CODE_PEPPER, email:code)` is stored. At most 5 codes per email
-  and 20 per IP per hour — 25 guesses an hour at a one-in-a-million code.
+  and 20 per IP per hour, and at most 12 code entries per email per day and
+  30 per IP per hour across all codes — 12 guesses a day at a
+  one-in-a-million code, however many codes are asked for. IPv6 addresses
+  count per /64. The limits are atomic counters (`server/src/limits.ts`), so
+  parallel requests can't slip past them. The trade-off: someone hammering
+  an email blocks its sign-in until the day's window ends.
 - Asking for a code answers the same whether or not an account exists, so the
   endpoint doesn't reveal who has one.
 - A session token is 256 random bits; only its SHA-256 is stored. Desktop

@@ -175,7 +175,8 @@ export async function userDetail(ctx: Ctx): Promise<Response> {
 /**
  * POST /api/admin/users/grant {email, interval, months?, note}
  * Turns Premium on by hand: a lifetime grant, or months of a time-limited
- * plan added to what's left of the current one.
+ * plan added to what's left of the current one. Like a confirmed payment,
+ * it never shortens an active lifetime Premium: to end one, revoke it.
  */
 export async function grant(ctx: Ctx): Promise<Response> {
   const { user: admin } = await requireAdmin(ctx);
@@ -193,14 +194,22 @@ export async function grant(ctx: Ctx): Promise<Response> {
   // row another CTE of the same statement inserted.
   await ctx.db.query(`insert into users (email) values ($1) on conflict (email) do nothing`, [email]);
   const [user] = await ctx.db.query<UserRow>(
-    `with g as (
+    `with before as (
+       select premium_status, billing_interval, premium_expires_at from users where email = $1
+     ), g as (
        update users set
          premium_status = 'active',
          plan_type = 'premium',
-         billing_interval = $2,
+         billing_interval = case
+           when premium_status = 'active' and billing_interval = 'lifetime'
+                and premium_expires_at is null then 'lifetime'
+           else $2 end,
          purchase_date = now(),
-         premium_expires_at = case when $2 = 'lifetime' then null else
-           greatest(now(), coalesce(case when premium_status = 'active' then premium_expires_at end, now()))
+         premium_expires_at = case
+           when $2 = 'lifetime' then null
+           when premium_status = 'active' and billing_interval = 'lifetime'
+                and premium_expires_at is null then null
+           else greatest(now(), coalesce(case when premium_status = 'active' then premium_expires_at end, now()))
              + make_interval(months => $3) end,
          payment_reference = 'manual-grant',
          updated_at = now()
@@ -209,7 +218,8 @@ export async function grant(ctx: Ctx): Promise<Response> {
      ), a as (
        insert into admin_actions (admin_email, action, target_email, details)
        select $4, 'grant', g.email,
-              jsonb_build_object('interval', $2::text, 'months', $3::int, 'note', $5::text)
+              jsonb_build_object('interval', $2::text, 'months', $3::int, 'note', $5::text,
+                                 'before', (select to_jsonb(before) from before))
          from g
      )
      select * from g`,
@@ -225,13 +235,17 @@ export async function revoke(ctx: Ctx): Promise<Response> {
   const email = normalizeEmail(body.email);
   const note = field(body, "note", 1000);
   const [user] = await ctx.db.query<UserRow>(
-    `with r as (
+    `with before as (
+       select premium_status, billing_interval, premium_expires_at from users where email = $1
+     ), r as (
        update users set premium_status = 'revoked', plan_type = 'free', updated_at = now()
         where email = $1
        returning *
      ), a as (
        insert into admin_actions (admin_email, action, target_email, details)
-       select $2, 'revoke', r.email, jsonb_build_object('note', $3::text) from r
+       select $2, 'revoke', r.email,
+              jsonb_build_object('note', $3::text, 'before', (select to_jsonb(before) from before))
+         from r
      )
      select * from r`,
     [email, admin.email, note],
@@ -286,7 +300,9 @@ export async function confirmPayment(ctx: Ctx): Promise<Response> {
   if ((await paymentState(ctx, reference)) !== "pending") throw new HttpError(409, "not_pending");
 
   const [result] = await ctx.db.query<{ email: string; reference: string }>(
-    `with p as (
+    `with expected as (
+       select amount from payments where payment_reference = $1
+     ), p as (
        update payments set
          payment_status = 'paid',
          confirmed_at = now(),
@@ -322,7 +338,9 @@ export async function confirmPayment(ctx: Ctx): Promise<Response> {
      ), a as (
        insert into admin_actions (admin_email, action, target_email, payment_reference, details)
        select $2, 'confirm_payment', p.email, p.payment_reference,
-              jsonb_build_object('amount', p.amount::text, 'currency', p.currency,
+              jsonb_build_object('amount', p.amount::text,
+                                 'expectedAmount', (select amount::text from expected),
+                                 'currency', p.currency,
                                  'interval', p.billing_interval, 'note', $5::text)
          from p
      )

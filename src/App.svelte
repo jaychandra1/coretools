@@ -78,13 +78,20 @@
   function toggleTheme() {
     theme = theme === "dark" ? "light" : "dark";
   }
+
+  // Narrow windows scroll the tabs sideways: keep the open one in view.
+  let tabsNav: HTMLElement | undefined = $state();
+  $effect(() => {
+    void tab;
+    tabsNav?.querySelector(".active")?.scrollIntoView({ block: "nearest", inline: "center" });
+  });
 </script>
 
 <div class="shell">
   <!-- One bar: tool tabs on the left, status + theme on the right. The app
        name lives in the window title, so it doesn't take a row here. -->
   <header>
-    <nav class="tabs" aria-label="Tools">
+    <nav class="tabs" aria-label="Tools" bind:this={tabsNav}>
       <button class:active={tab === "diff"} onclick={() => (tab = "diff")}>
         Diff-Checker
       </button>
@@ -118,7 +125,7 @@
     <div class="header-right">
       <span class="mode muted" title={connectivity.title}>
         <span class="dot" class:online={connectivity.online} aria-hidden="true">●</span>
-        {connectivity.label} · {platform.kind === "tauri" ? "Desktop" : "Preview"} ·
+        {connectivity.label}<span class="platform">{` · ${platform.kind === "tauri" ? "Desktop" : "Preview"}`}</span> ·
       </span>
       {#if updates.available}
         <button
@@ -422,6 +429,35 @@
   }
   .tab-panel {
     animation: panel-in 0.25s ease;
+  }
+  /* Phones and narrow windows: status and actions on top, then the tools
+     on a full-width row of their own (scrolling sideways), 16px gutters. */
+  @media (max-width: 720px) {
+    header {
+      flex-wrap: wrap;
+      gap: 0;
+      padding: 0 16px 0 2px;
+    }
+    .header-right {
+      order: 1;
+      width: 100%;
+      justify-content: flex-end;
+      padding: 8px 0 2px;
+    }
+    .tabs {
+      order: 2;
+      flex: 1 0 100%;
+    }
+    .platform {
+      display: none;
+    }
+    .update-ask {
+      flex-wrap: wrap;
+      margin: 10px 16px 0;
+    }
+    main {
+      padding: 16px 16px 28px;
+    }
   }
   @keyframes panel-in {
     from {

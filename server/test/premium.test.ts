@@ -217,6 +217,19 @@ describe("admin", () => {
     expect(bad.status).toBe(400);
   });
 
+  it("never turns lifetime Premium into a time-limited one, and audits the before-state", async () => {
+    await h.post("/api/admin/users/grant", { email: "a@example.com", interval: "lifetime" }, { cookie: admin });
+    await h.post("/api/admin/users/grant", { email: "a@example.com", interval: "year" }, { cookie: admin });
+    const detail = (await (await h.get("/api/admin/users/detail?email=a@example.com", { cookie: admin })).json()) as {
+      user: { interval: string; expiresAt: string | null };
+    };
+    expect(detail.user).toMatchObject({ interval: "lifetime", expiresAt: null });
+    const [audit] = await h.db.query<{ details: { before: { billing_interval: string } } }>(
+      `select details from admin_actions where action = 'grant' order by id desc limit 1`,
+    );
+    expect(audit!.details.before.billing_interval).toBe("lifetime");
+  });
+
   it("revokes Premium", async () => {
     await h.post("/api/admin/users/grant", { email: "a@example.com", interval: "lifetime" }, { cookie: admin });
     const token = await h.signIn("a@example.com");

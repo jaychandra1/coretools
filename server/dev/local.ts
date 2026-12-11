@@ -13,7 +13,7 @@
  */
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
@@ -59,12 +59,21 @@ const assets: Assets = {
 async function openDatabase(): Promise<{ db: Db; pg: PGlite }> {
   mkdirSync(DATA, { recursive: true });
   const pg = new PGlite(join(DATA, "pg"));
-  const existing = await pg.query<{ exists: boolean }>(
-    `select to_regclass('public.users') is not null as exists`,
+  // Same bookkeeping as scripts/migrate.mjs. A database made before it
+  // existed already has 0001 (its users table).
+  await pg.exec(
+    `create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())`,
   );
-  if (!existing.rows[0]?.exists) {
-    await pg.exec(readFileSync(join(ROOT, "migrations", "0001_init.sql"), "utf8"));
-    console.log("Created the local database (.local-db/).");
+  const legacy = await pg.query<{ exists: boolean }>(`select to_regclass('public.users') is not null as exists`);
+  if (legacy.rows[0]?.exists) {
+    await pg.query(`insert into schema_migrations (name) values ('0001_init.sql') on conflict do nothing`);
+  }
+  const applied = new Set((await pg.query<{ name: string }>(`select name from schema_migrations`)).rows.map((row) => row.name));
+  for (const name of readdirSync(join(ROOT, "migrations")).filter((file) => /^\d{4}_.+\.sql$/.test(file)).sort()) {
+    if (applied.has(name)) continue;
+    await pg.exec(readFileSync(join(ROOT, "migrations", name), "utf8"));
+    await pg.query(`insert into schema_migrations (name) values ($1)`, [name]);
+    console.log(`Applied ${name} to the local database (.local-db/).`);
   }
   const db: Db = {
     query: async <T>(text: string, params: unknown[] = []) => (await pg.query(text, params)).rows as T[],

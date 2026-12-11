@@ -17,6 +17,7 @@ interface ExecutionContext {
 
 export async function cleanUp(db: Db): Promise<void> {
   await db.query(`delete from login_codes where created_at < now() - interval '2 days'`);
+  await db.query(`delete from rate_limits where window_start < now() - interval '2 days'`);
   await db.query(
     `delete from sessions
       where expires_at < now() - interval '30 days'

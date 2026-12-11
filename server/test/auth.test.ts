@@ -134,6 +134,49 @@ describe("email sign-in", () => {
     expect(h.sent).toHaveLength(5);
   });
 
+  it("holds the code limit when the requests arrive together", async () => {
+    const responses = await Promise.all(
+      Array.from({ length: 12 }, () => h.post("/api/auth/request-code", { email: "ann@example.com" })),
+    );
+    expect(responses.filter((response) => response.status === 200)).toHaveLength(5);
+    expect(h.sent).toHaveLength(5);
+  });
+
+  it("caps code entries per email per day across fresh codes", async () => {
+    const wrong = async () => {
+      const right = h.lastCode("ann@example.com");
+      return h.post("/api/auth/verify-code", { email: "ann@example.com", code: right === "000000" ? "111111" : "000000", client: "web" });
+    };
+    // 12 guesses over three codes (4 each, under the per-code limit of 5)…
+    for (let code = 0; code < 3; code++) {
+      await h.post("/api/auth/request-code", { email: "ann@example.com" });
+      for (let i = 0; i < 4; i++) expect((await wrong()).status).toBe(400);
+    }
+    // …and a fourth code buys no more: not even the right code gets in today.
+    await h.post("/api/auth/request-code", { email: "ann@example.com" });
+    const blocked = await h.post("/api/auth/verify-code", {
+      email: "ann@example.com",
+      code: h.lastCode("ann@example.com"),
+      client: "web",
+    });
+    expect(blocked.status).toBe(429);
+    expect(await blocked.json()).toMatchObject({ error: "rate_limited" });
+  });
+
+  it("limits code requests per IPv6 /64, not per address", async () => {
+    const from = (ip: string, email: string) =>
+      h.request("/api/auth/request-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "CF-Connecting-IP": ip },
+        body: JSON.stringify({ email }),
+      });
+    for (let i = 0; i < 20; i++) {
+      expect((await from(`2001:db8:1:2::${(i + 1).toString(16)}`, `u${i}@example.com`)).status).toBe(200);
+    }
+    expect((await from("2001:db8:1:2:ffff::1", "late@example.com")).status).toBe(429);
+    expect((await from("2001:db8:1:3::1", "other@example.com")).status).toBe(200);
+  });
+
   it("ends the session on sign-out", async () => {
     const token = await h.signIn("ann@example.com");
     expect((await h.post("/api/auth/sign-out", {}, { token })).status).toBe(204);

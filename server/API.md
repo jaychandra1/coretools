@@ -49,7 +49,8 @@ valid email, whether or not an account exists (accounts are created at the
 first successful sign-in), so the endpoint doesn't reveal who has one.
 
 Errors: 400 `invalid_email`; 429 `rate_limited` (5 codes per email per hour,
-20 per IP per hour); 503 `email_unavailable` (the mail provider failed).
+20 per IP per hour; IPv6 per /64), with `retryAfter` seconds and a
+`Retry-After` header; 503 `email_unavailable` (the mail provider failed).
 
 ### `POST /api/auth/verify-code`
 
@@ -66,7 +67,8 @@ works once. On success it creates the account if needed and a session:
 
 Errors: 400 `invalid_email`, 400 `invalid_code` (wrong code, or none
 pending), 400 `code_expired`, 429 `too_many_attempts` (this code is spent;
-ask for a new one).
+ask for a new one), 429 `rate_limited` (12 code entries per email per day,
+30 per IP per hour, across all codes).
 
 ### `POST /api/auth/sign-out`
 
