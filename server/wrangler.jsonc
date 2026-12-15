@@ -22,13 +22,13 @@
   "vars": {
     "ENVIRONMENT": "production",
     "EMAIL_PROVIDER": "brevo",
-    "EMAIL_FROM": "",
+    "EMAIL_FROM": "jdg.initiates@gmail.com",
     "EMAIL_FROM_NAME": "CoreTools",
     "ALLOWED_ORIGINS": "https://coretools-chi.vercel.app",
-    "PLAN_CURRENCY": "USD",
-    "PLAN_PRICES": "lifetime=29,year=12",
-    "PAYMENT_METHODS": "[]",
+    "PLAN_CURRENCY": "INR",
+    "PLAN_PRICES": "lifetime=299,year=129",
+    "PAYMENT_METHODS": "[{\"label\":\"UPI\",\"details\":\"jdg.initiates@ptaxis\"}]",
     "PAYMENT_NOTE": "Put your payment reference in the payment's note. Premium turns on within 24 hours of the payment arriving.",
-    "SALES_CONTACT": ""
+    "SALES_CONTACT": "mailto:jdg.initiates@gmail.com"
   }
 }
