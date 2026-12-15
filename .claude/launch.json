@@ -51,6 +51,15 @@
         "process.env.VITE_ACCOUNT_API='http://localhost:8787';require('child_process').spawn('npx vite --port 1421 --strictPort',{stdio:'inherit',shell:true,env:process.env}).on('exit',c=>process.exit(c??0))"
       ],
       "port": 1421
+    },
+    {
+      "name": "account-server-inr",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "-e",
+        "Object.assign(process.env,{LOCAL_DB_DIR:require(\"os\").tmpdir()+\"/coretools-local-db-inr\",PLAN_CURRENCY:\"INR\",PLAN_PRICES:\"lifetime=299,year=129\",PAYMENT_METHODS:JSON.stringify([{label:\"UPI\",details:\"jdg.initiates@ptaxis\"}])});require(\"child_process\").spawn(\"npm --prefix server run dev:local\",{stdio:\"inherit\",shell:true,env:process.env}).on(\"exit\",c=>process.exit(c??0))"
+      ],
+      "port": 8787
     }
   ]
 }

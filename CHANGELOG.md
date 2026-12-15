@@ -16,6 +16,14 @@ changing anything when `## [Unreleased]` is empty.
 
 ## [Unreleased]
 
+### Changed
+
+- **Pay for Premium by scanning a UPI QR code.** The payment screen now
+  shows a QR code that Paytm, PhonePe, Google Pay, BHIM and any UPI app can
+  scan: it fills in the UPI ID, the exact amount and your payment reference,
+  so there's nothing to type. The UPI ID and reference are shown below it
+  with Copy buttons, and the screen has much less text.
+
 ## [1.6.2] — 2026-12-15
 
 ### Fixed

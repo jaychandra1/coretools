@@ -9,15 +9,41 @@
   import { account } from "../../premium/account.svelte";
   import { getPlatform } from "../../platform";
   import type { PaymentRequest, PlanCatalog } from "../../premium/types";
+  import { findUpiMethod, upiLink, upiQrDataUrl } from "../../premium/upi";
 
   let catalog = $state<PlanCatalog | null>(null);
   let pending = $state<PaymentRequest | null>(null);
   let loadError = $state("");
   let error = $state("");
   let busy = $state(false);
-  let copied = $state(false);
+  let copied = $state<"" | "reference" | "upi">("");
+  let qr = $state("");
 
   const snapshot = $derived(account.snapshot);
+  /** The UPI ID to pay, and the scan-to-pay link that fills in everything. */
+  const upiMethod = $derived(pending ? findUpiMethod(pending.paymentMethods) : null);
+  const link = $derived(pending ? upiLink(pending) : null);
+  const otherMethods = $derived(pending ? pending.paymentMethods.filter((m) => m !== upiMethod) : []);
+  const planLabel = $derived(
+    pending ? (pending.plan === "lifetime" ? "Lifetime" : pending.plan === "year" ? "1 year" : "1 month") : "",
+  );
+
+  $effect(() => {
+    qr = "";
+    if (!link) return;
+    let current = true;
+    upiQrDataUrl(link).then(
+      (url) => {
+        if (current) qr = url;
+      },
+      () => {
+        // No QR: the UPI ID and reference are still on screen.
+      },
+    );
+    return () => {
+      current = false;
+    };
+  });
 
   async function load() {
     loadError = "";
@@ -61,14 +87,15 @@
     }
   }
 
-  async function copyReference() {
-    if (!pending) return;
+  async function copy(what: "reference" | "upi", text: string) {
     try {
-      await navigator.clipboard.writeText(pending.reference);
-      copied = true;
-      setTimeout(() => (copied = false), 2000);
+      await navigator.clipboard.writeText(text);
+      copied = what;
+      setTimeout(() => {
+        if (copied === what) copied = "";
+      }, 2000);
     } catch {
-      // Clipboard refused: the reference is on screen to type.
+      // Clipboard refused: the text is on screen to type.
     }
   }
 
@@ -112,42 +139,73 @@
     <p class="muted">Loading plans…</p>
   {:else if pending}
     <div class="pay" aria-live="polite">
-      <h3>Finish your payment</h3>
-      <p>
-        Pay <strong>{money(pending.amount, pending.currency)}</strong>
-        ({pending.plan === "lifetime" ? "lifetime" : pending.plan === "year" ? "1 year" : "1 month"})
-        and put this reference in the payment's note:
-      </p>
-      <div class="reference-row">
-        <code class="reference">{pending.reference}</code>
-        <button type="button" onclick={copyReference}>{copied ? "Copied" : "Copy"}</button>
+      <div class="pay-head">
+        <h3>Pay <span class="amount">{money(pending.amount, pending.currency)}</span></h3>
+        <span class="tag">{planLabel}</span>
       </div>
-      {#if pending.paymentMethods.length}
-        <dl class="methods">
-          {#each pending.paymentMethods as method (method.label)}
-            <dt>{method.label}</dt>
-            <dd>
-              {method.details}
-              {#if method.url}
-                <button type="button" class="link" onclick={() => getPlatform().openExternal(method.url!)}>Open</button>
-              {/if}
-            </dd>
+
+      <div class="pay-body">
+        {#if link}
+          <figure class="qr">
+            {#if qr}
+              <img src={qr} alt="UPI QR code: pay {money(pending.amount, pending.currency)} to {upiMethod?.details}" />
+            {:else}
+              <span class="qr-placeholder" aria-hidden="true"></span>
+            {/if}
+            <figcaption>Scan with Paytm, PhonePe, GPay or any UPI app</figcaption>
+          </figure>
+        {/if}
+
+        <div class="fields">
+          {#if upiMethod}
+            <div class="field">
+              <span class="label">UPI ID</span>
+              <div class="value-row">
+                <code class="value upi">{upiMethod.details.split("@")[0]}<wbr />@{upiMethod.details.split("@").slice(1).join("@")}</code>
+                <button type="button" class="copy" onclick={() => copy("upi", upiMethod!.details)}>
+                  {copied === "upi" ? "Copied" : "Copy"}
+                </button>
+              </div>
+            </div>
+          {/if}
+          <div class="field">
+            <span class="label">{link ? "Reference (added by the QR)" : "Reference — put it in the payment note"}</span>
+            <div class="value-row">
+              <code class="value reference">{pending.reference}</code>
+              <button type="button" class="copy" onclick={() => copy("reference", pending!.reference)}>
+                {copied === "reference" ? "Copied" : "Copy"}
+              </button>
+            </div>
+          </div>
+          {#each otherMethods as method (method.label)}
+            <div class="field">
+              <span class="label">{method.label}</span>
+              <div class="value-row">
+                <span class="value plain">{method.details}</span>
+                {#if method.url}
+                  <button type="button" class="copy" onclick={() => getPlatform().openExternal(method.url!)}>Open</button>
+                {/if}
+              </div>
+            </div>
           {/each}
-        </dl>
-      {:else}
-        <p class="note">Payment details are on the account page.</p>
-      {/if}
-      {#if pending.note}<p class="muted small">{pending.note}</p>{/if}
+          {#if !pending.paymentMethods.length}
+            <p class="note">Payment details are on the account page.</p>
+          {/if}
+        </div>
+      </div>
+
+      {#if !link && pending.note}<p class="muted small">{pending.note}</p>{/if}
+
       <p class="waiting">
         <span class="pulse" aria-hidden="true"></span>
-        Waiting for the payment to be confirmed. Premium unlocks here automatically — nothing to type in.
+        Premium unlocks here by itself once your payment is confirmed.
       </p>
       <div class="actions">
         <button type="button" class="primary" onclick={() => account.check()} disabled={account.checking}>
-          {account.checking ? "Checking…" : "Check now"}
+          {account.checking ? "Checking…" : "I've paid — check now"}
         </button>
-        <button type="button" onclick={openPortal}>Open account page</button>
-        <button type="button" class="link" onclick={() => (pending = null)}>Choose another plan</button>
+        <button type="button" onclick={openPortal}>Account page</button>
+        <button type="button" class="link" onclick={() => (pending = null)}>Change plan</button>
       </div>
     </div>
   {:else if catalog.plans.length === 0}
@@ -231,29 +289,108 @@
   .pay p {
     margin: 0;
   }
-  .reference-row {
+  .pay-head {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 10px;
   }
-  .reference {
-    font-size: 18px;
+  .pay-head h3 {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .amount {
+    font-size: 22px;
     font-weight: 700;
-    letter-spacing: 1px;
   }
-  .methods {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 4px 14px;
+  .tag {
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+  .pay-body {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .qr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
     margin: 0;
-    font-size: 13.5px;
+    width: 172px;
+    flex-shrink: 0;
   }
-  .methods dt {
+  .qr img,
+  .qr-placeholder {
+    display: block;
+    width: 172px;
+    height: 172px;
+    border-radius: 10px;
+    background: #fff;
+  }
+  .qr figcaption {
+    font-size: 11.5px;
+    line-height: 1.35;
+    text-align: center;
     color: var(--text-muted);
   }
-  .methods dd {
-    margin: 0;
+  .fields {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .label {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .value-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 6px 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+  .value {
+    flex: 1;
+    min-width: 0;
+    font-size: 15px;
+    font-weight: 600;
     overflow-wrap: anywhere;
+    user-select: all;
+  }
+  .value.upi {
+    overflow-wrap: normal;
+    word-break: keep-all;
+  }
+  .value.reference {
+    letter-spacing: 1px;
+  }
+  .value.plain {
+    font-weight: 500;
+    font-size: 13.5px;
+  }
+  .copy {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    font-size: 12.5px;
   }
   .waiting {
     display: flex;
