@@ -16,6 +16,8 @@ changing anything when `## [Unreleased]` is empty.
 
 ## [Unreleased]
 
+## [1.6.2] — 2026-12-15
+
 ### Changed
 
 - **Pay for Premium by scanning a UPI QR code.** The payment screen now
@@ -23,8 +25,6 @@ changing anything when `## [Unreleased]` is empty.
   scan: it fills in the UPI ID, the exact amount and your payment reference,
   so there's nothing to type. The UPI ID and reference are shown below it
   with Copy buttons, and the screen has much less text.
-
-## [1.6.2] — 2026-12-15
 
 ### Fixed
 
