@@ -41,7 +41,7 @@ test("a Premium tool is locked until the account server says Premium, then unloc
   await expect(main.getByRole("heading", { name: "Upgrade to Premium" })).toBeVisible();
   await expect(main).toContainText(`Signed in as ${EMAIL}`);
   await main.getByRole("button", { name: "Upgrade" }).first().click();
-  await expect(main.getByText("Finish your payment")).toBeVisible();
+  await expect(main.getByRole("heading", { name: /^Pay \$29\.00/ })).toBeVisible();
   await expect(main.locator(".reference")).toHaveText(/^CT-/);
   await expect(main).toContainText("owner@bank");
   expect(server.requests).toEqual(["lifetime"]);

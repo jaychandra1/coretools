@@ -1220,7 +1220,11 @@ jobs:
           name: microsoft-store-msix
           path: store
 
+      # Missing credentials skip the submission with a warning instead of
+      # failing the release: everything is already published by now, and the
+      # MSIX stays downloadable (microsoft-store-msix) for a manual upload.
       - name: Partner Center credentials are set
+        id: creds
         shell: bash
         env:
           HAS_TENANT: ${{ secrets.MSSTORE_TENANT_ID != '' }}
@@ -1235,16 +1239,21 @@ jobs:
           [ "$HAS_SECRET" = "true" ] || missing+=(MSSTORE_CLIENT_SECRET)
           [ "$HAS_SELLER" = "true" ] || missing+=(MSSTORE_SELLER_ID)
           if [ ${#missing[@]} -gt 0 ]; then
-            echo "::error::Store submission is on (MSSTORE_PRODUCT_ID) but these secrets are missing from the release environment: ${missing[*]} (DEPLOYMENT.md, Microsoft Store)."
-            exit 1
+            echo "::warning::Microsoft Store submission skipped: MSSTORE_PRODUCT_ID is set but these secrets are missing from the release environment: ${missing[*]} (DEPLOYMENT.md, Microsoft Store). Upload the microsoft-store-msix artifact in Partner Center by hand, or add the secrets and re-run this job."
+            echo "- Microsoft Store submission: skipped (missing ${missing[*]}) — upload the MSIX in Partner Center by hand" >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Set up the Microsoft Store CLI
+        if: steps.creds.outputs.ready == 'true'
         uses: microsoft/setup-msstore-cli@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
         with:
           version: v0.4.3
 
       - name: Sign in to Partner Center
+        if: steps.creds.outputs.ready == 'true'
         shell: pwsh
         env:
           TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
@@ -1256,6 +1265,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Submit the package for certification
+        if: steps.creds.outputs.ready == 'true'
         shell: pwsh
         env:
           PRODUCT_ID: ${{ vars.MSSTORE_PRODUCT_ID }}

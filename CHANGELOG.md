@@ -16,6 +16,20 @@ changing anything when `## [Unreleased]` is empty.
 
 ## [Unreleased]
 
+### Changed
+
+- **Pay for Premium by scanning a UPI QR code.** Paytm, PhonePe, Google Pay,
+  BHIM or any UPI app fills in the UPI ID, the exact amount and your payment
+  reference from the code, so there's nothing to type. (1.6.2 downloaded
+  before this was added doesn't have it; this version brings it to
+  everyone through the in-app update.)
+
+### Fixed
+
+- Releases no longer fail when Microsoft Store submission isn't set up: the
+  Store step is skipped with a warning and the package stays available for a
+  manual upload.
+
 ## [1.6.2] — 2026-12-15
 
 ### Changed
