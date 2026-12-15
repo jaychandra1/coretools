@@ -16,6 +16,8 @@ changing anything when `## [Unreleased]` is empty.
 
 ## [Unreleased]
 
+## [1.6.3] — 2026-12-15
+
 ### Changed
 
 - **Pay for Premium by scanning a UPI QR code.** Paytm, PhonePe, Google Pay,
