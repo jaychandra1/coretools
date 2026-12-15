@@ -16,6 +16,18 @@ changing anything when `## [Unreleased]` is empty.
 
 ## [Unreleased]
 
+## [1.6.2] — 2026-12-15
+
+### Fixed
+
+- **Premium sign-in works in the desktop app.** 1.6.1 was built without the
+  account server, so Authenticator, Credential-Manager and Codec said
+  "Premium sign-in isn't available in this build". This build connects to
+  the CoreTools account server, so you can sign in with your email and
+  unlock Premium.
+- The web app at `/app` can reach the account server (its
+  Content-Security-Policy now allows it).
+
 ## [1.6.1] — 2026-12-11
 
 ### Added
